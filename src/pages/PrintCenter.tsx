@@ -307,9 +307,10 @@ function PrintCenter() {
   const printInvoiceDoc = async (inv: any) => {
     const customer = customers.find((cc) => String(cc.id) === String(inv.customer_id));
     const items = invoiceItems.filter((it) => String(it.invoice_id) === String(inv.id));
-    const total = items.length
+    const itemsTotal = items.length
       ? items.reduce((s, it) => s + (Number(it.total) || Number(it.quantity || 0) * Number(it.rate || 0)), 0)
       : Number(inv.total_amount) || 0;
+    const total = Number(inv.total_amount) || itemsTotal;
     const invReceipts = receipts.filter((rc) =>
       (rc.customerRefs || []).some((r: any) => String(r.id) === String(inv.id))
     );
