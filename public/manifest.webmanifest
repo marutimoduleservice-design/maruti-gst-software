@@ -1,7 +1,7 @@
 {
-  "name": "Maruti Module Service",
-  "short_name": "Maruti Service",
-  "description": "M5 Repair Management Software",
+  "name": "Kasi Mart & Enterprises",
+  "short_name": "Kasi Mart",
+  "description": "GST Billing & Business Management Software",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

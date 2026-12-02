@@ -170,13 +170,13 @@ const [invoicedQtyByJob, setInvoicedQtyByJob] = useState<Record<string, number>>
     try {
       const { data: compRows } = await supabase
         .from("companies")
-        .select("id, tax_mode, gst_number, state_code, state_name")
+        .select("id, tax_mode, gstin, state_code, state_name")
         .eq("id", getCompanyId())
         .limit(1);
       const comp: any = (compRows || [])[0];
       if (comp) {
         const taxMode = String(comp.tax_mode || "").trim().toLowerCase();
-        const gstin = String(comp.gst_number || "");
+        const gstin = String(comp.gstin || "");
         const code = String(comp.state_code || "").trim() || stateCodeFromGstin(gstin) || "";
         setCompanyGstin(gstin);
         setCompanyStateCode(code);

@@ -7,7 +7,7 @@
 create table if not exists public.companies (
   id bigserial primary key,
   name text not null,
-  tax_mode text not null default 'Non-GST',
+  tax_mode text not null default 'Regular GST',
   gstin text,
   pan text,
   state_code text,
@@ -30,7 +30,7 @@ create table if not exists public.companies (
 -- Default company: app pehli login par isi company ko use karega (company_id = 1).
 -- banks ke default accounts bhi isi company par banenge (bank-accounts-migration).
 insert into public.companies (id, name, tax_mode, active)
-values (1, 'Maruti Module Service', 'Non-GST', true)
+values (1, 'Kasi Mart & Enterprises', 'Regular GST', true)
 on conflict (id) do nothing;
 select setval(
   pg_get_serial_sequence('public.companies', 'id'),

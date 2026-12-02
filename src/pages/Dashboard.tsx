@@ -81,7 +81,7 @@ const Dashboard = () => {
             <LayoutDashboard className="w-7 h-7 text-amber-400" />
             Business Analysis Dashboard
           </h1>
-          <p className="text-sm text-slate-400 mt-1">Maruti Module Service - Financial & Operational Overview</p>
+          <p className="text-sm text-slate-400 mt-1">Kasi Mart & Enterprises - Financial & Operational Overview</p>
         </div>
         <button 
           onClick={fetchBusinessData}

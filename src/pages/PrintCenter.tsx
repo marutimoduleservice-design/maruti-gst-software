@@ -37,8 +37,8 @@ const TABS: { key: TabKey; label: string; icon: string; desc: string }[] = [
 ];
 
 const COMPANY = {
-  name: "MARUTI MODULE SERVICE",
-  tagline: "Electronic Jacquard Module Service & Repairing Specialist",
+  name: "KASI MART & ENTERPRISES",
+  tagline: "GST Billing & Business Management",
   address: "Surat, Gujarat, India",
   phone: "",
   email: "",

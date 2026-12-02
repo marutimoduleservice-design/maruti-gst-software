@@ -104,7 +104,7 @@ function GstReport() {
         sc("invoices").select("*").order("invoice_date", { ascending: false }),
         sc("invoice_items").select("*"),
         sc("customers").select("id, business_name, customer_name, gst_number, state_code, state_name"),
-        supabase.from("companies").select("id, name, gst_number, state_name, state_code").eq("id", getCompanyId()).limit(1),
+        supabase.from("companies").select("id, name, gstin, state_name, state_code").eq("id", getCompanyId()).limit(1),
         sc("purchases").select("*").order("purchase_date", { ascending: false }),
       ]);
 
@@ -117,7 +117,7 @@ function GstReport() {
       if (comp) {
         setCompany({
           name: comp.name || "",
-          gstin: comp.gst_number || "",
+          gstin: comp.gstin || "",
           state_name: comp.state_name || stateName(comp.state_code) || "",
         });
       }

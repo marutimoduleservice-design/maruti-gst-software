@@ -618,7 +618,7 @@ function App() {
           <div className="page-title">
             <div>
               <h1>Dashboard</h1>
-              <p>Maruti Module Service - Business Overview</p>
+              <p>Kasi Mart & Enterprises - Business Overview</p>
             </div>
             <div style={{ display: "flex", gap: 10 }}>
               <button className="primary-button" onClick={fetchDashboardStats}>Refresh</button>
@@ -991,10 +991,10 @@ function App() {
           {sidebarCollapsed ? "›" : "‹"}
         </button>
         <div className="brand">
-          <div className="brand-logo">M</div>
+          <div className="brand-logo">K</div>
           <div>
-            <h2>MARUTI</h2>
-            <span>MODULE SERVICE</span>
+            <h2>KASI</h2>
+            <span>MART & ENTERPRISES</span>
           </div>
         </div>
 
@@ -1218,7 +1218,7 @@ function App() {
             {sidebarCollapsed ? "☰" : "✕"}
           </button>
           <div className="breadcrumb">
-            <span>Maruti Module Service</span>
+            <span>Kasi Mart & Enterprises</span>
             <span>/</span>
             {isMasterActive && <span>Master Records / </span>}
             {isReportActive && <span>Reports / </span>}
@@ -1306,8 +1306,11 @@ function CompanyPicker({
       setError("Company name required hai.");
       return;
     }
-    if (taxMode === "Regular GST" && gstin.trim().length !== 15) {
-      setError("GST company ke liye GSTIN 15 characters ka hona chahiye.");
+    const trimmedGstin = gstin.trim();
+    // GSTIN registration pending ho to khali chhod sakte hain; jab mile tab
+    // My Company Details me add kar denge. Agar diya hai to 15 characters ka ho.
+    if (taxMode === "Regular GST" && trimmedGstin && trimmedGstin.length !== 15) {
+      setError("GSTIN ya khali chhodein (registration pending), ya 15 characters ka sahi number dalein.");
       return;
     }
 
@@ -1320,7 +1323,7 @@ function CompanyPicker({
       .insert({
         name: trimmed,
         tax_mode: taxMode,
-        gstin: gstin.trim(),
+        gstin: trimmedGstin,
         active: true,
         invoice_prefix: prefix,
         financial_year_start: "04-01",
@@ -1343,7 +1346,7 @@ function CompanyPicker({
   return (
     <div style={companyPickerWrap}>
       <div style={companyPickerCard}>
-        <div style={companyPickerLogo}>M</div>
+        <div style={companyPickerLogo}>K</div>
         <h1 style={companyPickerTitle}>Select Company</h1>
         <p style={companyPickerSub}>Apni company choose karein. Har company ka data alag rahega.</p>
 
@@ -1383,7 +1386,7 @@ function CompanyPicker({
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Maruti Module Service - GST"
+              placeholder="e.g. Kasi Mart & Enterprises - GST"
               style={fieldInput}
             />
 
@@ -1395,11 +1398,11 @@ function CompanyPicker({
 
             {taxMode !== "Non-GST" && (
               <>
-                <label style={fieldLabel}>GSTIN (15 characters)</label>
+                <label style={fieldLabel}>GSTIN (15 characters, optional)</label>
                 <input
                   value={gstin}
                   onChange={(e) => setGstin(e.target.value.toUpperCase())}
-                  placeholder="22AAAAA0000A1Z5"
+                  placeholder="Registration pending ho to khali chhodein"
                   maxLength={15}
                   style={fieldInput}
                 />

@@ -11,7 +11,7 @@ const SECTIONS: { key: string; icon: string; title: string; fields: { key: strin
     title: "Business Information",
     fields: [
       { key: "business_name", label: "Business Name", type: "text", hint: "Print documents par sabse upar dikhega" },
-      { key: "tagline", label: "Tagline", type: "text", hint: "e.g. Electronic Jacquard Module Service Specialist" },
+      { key: "tagline", label: "Tagline", type: "text", hint: "e.g. GST Billing & Business Management" },
       { key: "business_address", label: "Full Address", type: "textarea", hint: "Shop, building, area, city, PIN" },
       { key: "state", label: "State", type: "text" },
       { key: "state_code", label: "State Code", type: "text", hint: "Gujarat = 24" },
@@ -26,7 +26,7 @@ const SECTIONS: { key: string; icon: string; title: string; fields: { key: strin
     title: "Tax & Registration",
     fields: [
       { key: "tax_mode", label: "Tax Mode", type: "select", options: ["Non-GST", "Regular GST", "Composition GST"], hint: "Regular GST -> CGST/SGST/IGST + HSN, Non-GST -> simple bill" },
-      { key: "gstin", label: "GSTIN Number", type: "text", hint: "15 digit GST number (Non-GST me khali rakhein)" },
+      { key: "gstin", label: "GSTIN Number", type: "text", hint: "15 digit GST number (registration pending ho to abhi khali chhodein)" },
       { key: "pan", label: "PAN Card Number", type: "text" },
       { key: "udyam_number", label: "Udyam (MSME) Number", type: "text" },
     ],
@@ -159,6 +159,8 @@ function MyCompanyDetails() {
         bank_ifsc: payload.bank_ifsc || "",
         upi_id: payload.upi_id || "",
         signatory: payload.signature_name || "",
+        invoice_prefix: payload.invoice_prefix || null,
+        name: payload.business_name || "Kasi Mart & Enterprises",
       };
 
       const { data: companyRow } = await supabase
