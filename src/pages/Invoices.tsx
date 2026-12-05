@@ -150,7 +150,6 @@ const [invoicedQtyByJob, setInvoicedQtyByJob] = useState<Record<string, number>>
   // Company GST identity — isse intra-state (CGST+SGST) ya inter-state (IGST)
   // decide hota hai. Non-GST company par tax add bilkul nahi hota.
   const [companyStateCode, setCompanyStateCode] = useState("");
-  const [companyGstin, setCompanyGstin] = useState("");
   const [gstEnabled, setGstEnabled] = useState(false);
 
   const invoiceCols = {
@@ -178,7 +177,6 @@ const [invoicedQtyByJob, setInvoicedQtyByJob] = useState<Record<string, number>>
         const taxMode = String(comp.tax_mode || "").trim().toLowerCase();
         const gstin = String(comp.gstin || "");
         const code = String(comp.state_code || "").trim() || stateCodeFromGstin(gstin) || "";
-        setCompanyGstin(gstin);
         setCompanyStateCode(code);
         setGstEnabled(taxMode !== "non-gst" && (Boolean(gstin) || Boolean(code)));
       }

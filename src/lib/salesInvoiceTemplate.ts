@@ -38,8 +38,8 @@ export type InvoicePrintCompany = {
 export type WhatsAppShare = { mobile: unknown; message: string };
 
 export const makeDefaultCompany = (): InvoicePrintCompany => ({
-  name: "MARUTI MODULE SERVICE",
-  tagline: "Electronic Jacquard Module Service & Repairing Specialist",
+  name: "KASI MART & ENTERPRISES",
+  tagline: "GST Billing & Business Management",
   address: "Surat, Gujarat, India",
   phone: "",
   email: "",
@@ -464,9 +464,33 @@ export const buildSalesInvoiceBody = async (params: {
   COMPANY: InvoicePrintCompany;
 }): Promise<string> => {
   const { invoice: inv, customer, items, COMPANY } = params;
-  const total = items.length
+  const itemsTotal = items.length
     ? items.reduce((s, it) => s + (Number(it.total) || Number(it.quantity || 0) * Number(it.rate || 0)), 0)
-    : Number(inv.total_amount) || 0;
+    : 0;
+  // Inv.total_amount me GST + round off included hai. Items ka sum sirf taxable
+  // value hai, isliye grand total ke liye invoice header ko priority do.
+  const total = Number(inv.total_amount) || itemsTotal;
+
+  // GST: saved invoice header values, warna line items se fallback.
+  const sumItems = (pick: (it: any) => number) =>
+    items.reduce((s, it: any) => s + (Number(pick(it)) || 0), 0);
+  const itemTaxable = sumItems(
+    (it) => Number(it.taxable_value) || Number(it.total) || (Number(it.quantity) || 0) * (Number(it.rate) || 0)
+  );
+  const itemCgst = sumItems((it) => Number(it.cgst_amount));
+  const itemSgst = sumItems((it) => Number(it.sgst_amount));
+  const itemIgst = sumItems((it) => Number(it.igst_amount));
+  const gstCgst = Number(inv.cgst_amount || 0) || itemCgst;
+  const gstSgst = Number(inv.sgst_amount || 0) || itemSgst;
+  const gstIgst = Number(inv.igst_amount || 0) || itemIgst;
+  const gstTax = gstCgst + gstSgst + gstIgst;
+  const gstTaxable = Number(inv.taxable_amount || 0) || itemTaxable || (gstTax > 0 ? total - gstTax : 0);
+  const roundOff = Number(inv.round_off || 0);
+  // Non-GST company par kabhi bhi tax section nahi dikhana.
+  const gstMode = Boolean(COMPANY.gstin) && (gstTaxable > 0 || gstTax > 0);
+  const customerGstin = String(inv.customer_gstin || customer?.gst_number || "");
+  const placeOfSupply = String(inv.place_of_supply || customer?.state_name || "");
+  const supplyType = String(inv.supply_type || "");
   let qrDataUrl = "";
   if (COMPANY.upi_id) {
     const upiLink = `upi://pay?pa=${encodeURIComponent(COMPANY.upi_id)}&pn=${encodeURIComponent(COMPANY.bank_account_holder || COMPANY.name)}&am=${total.toFixed(2)}&cu=INR`;
@@ -476,7 +500,7 @@ export const buildSalesInvoiceBody = async (params: {
       qrDataUrl = "";
     }
   }
-  const mergedItems: { item_name: string; quantity: number; rate: number; total: number }[] = [];
+  const mergedItems: { item_name: string; hsn_code: string; quantity: number; rate: number; total: number }[] = [];
   const mergeIndex = new Map<string, number>();
   items.forEach((it: any) => {
     const key = String(it.item_name || "-").trim().toLowerCase();
@@ -485,7 +509,13 @@ export const buildSalesInvoiceBody = async (params: {
     const at = mergeIndex.get(key);
     if (at === undefined) {
       mergeIndex.set(key, mergedItems.length);
-      mergedItems.push({ item_name: String(it.item_name || "-"), quantity: qty, rate: 0, total: amt });
+      mergedItems.push({
+        item_name: String(it.item_name || "-"),
+        hsn_code: String(it.hsn_code || ""),
+        quantity: qty,
+        rate: 0,
+        total: amt,
+      });
     } else {
       mergedItems[at].quantity += qty;
       mergedItems[at].total += amt;
@@ -496,6 +526,7 @@ export const buildSalesInvoiceBody = async (params: {
     ? mergedItems.map((it, i: number) => `<tr>
         <td class="c">${i + 1}</td>
         <td>${esc(it.item_name || "-")}</td>
+        ${gstMode ? `<td class="c">${esc(it.hsn_code || "—")}</td>` : ""}
         <td class="c">${it.quantity}</td>
         <td class="r">${money(it.rate)}</td>
         <td class="r">${money(it.total)}</td>
@@ -503,10 +534,24 @@ export const buildSalesInvoiceBody = async (params: {
     : `<tr>
         <td class="c">1</td>
         <td>Module Service & Spare Parts</td>
+        ${gstMode ? `<td class="c">—</td>` : ""}
         <td class="c">1</td>
         <td class="r">${money(total)}</td>
         <td class="r">${money(total)}</td>
       </tr>`;
+  const taxSummary = gstMode
+    ? `<table class="pay-table" style="margin:10px 0 4px">
+        <tbody>
+          <tr><td style="text-align:right">Taxable Value</td><td class="r" style="width:150px">${money(gstTaxable)}</td></tr>
+          ${gstIgst > 0
+            ? `<tr><td style="text-align:right">IGST</td><td class="r">${money(gstIgst)}</td></tr>`
+            : `<tr><td style="text-align:right">CGST</td><td class="r">${money(gstCgst)}</td></tr>
+               <tr><td style="text-align:right">SGST</td><td class="r">${money(gstSgst)}</td></tr>`}
+          ${roundOff !== 0 ? `<tr><td style="text-align:right">Round Off</td><td class="r">${money(roundOff)}</td></tr>` : ""}
+          <tr class="tot-row"><td style="text-align:right">Grand Total</td><td class="r">${money(total)}</td></tr>
+        </tbody>
+      </table>`
+    : "";
   const nameOf = (it: any) => String(it.item_name || "").toLowerCase();
   const qtyOf = (it: any) => Number(it.quantity) || 0;
   const sumQty = (match: (n: string) => boolean) =>
@@ -535,7 +580,7 @@ export const buildSalesInvoiceBody = async (params: {
   <li>3-month standard module service warranty (labor only). Any replacement parts will incur material charges. Condition: Warranty applies only if a new upper cord is installed.</li>
   <li>Premium Service Includes 1 Year Warranty. All Upper Cords And Iron Hooks Are Replaced With New Parts During Service.</li>
   <li>Warranty Does Not Cover Physical Damage, Water Damage, Power Surges, Mishandling.</li>
-  <li>This is a non-GST invoice. Goods once sold will not take back. MSME/Udyam Registration No. ${esc(COMPANY.udyam_number)}</li>
+  <li>${gstMode ? "This is a GST invoice." : "This is a non-GST invoice."} Goods once sold will not take back. MSME/Udyam Registration No. ${esc(COMPANY.udyam_number)}</li>
 </ol>`;
   return `
   <div class="doc-title">INVOICE</div>
@@ -554,13 +599,17 @@ export const buildSalesInvoiceBody = async (params: {
       <div class="info-row"><span>Payment Status</span><b style="color:${invStatus === "Paid" ? "#15803d" : "#dc2626"}">${esc(invStatus)}</b></div>
       <div class="info-row"><span>Due Date</span><b>${esc(fmtDate(dueDate))}</b></div>
       <div class="info-row"><span>Total Amount</span><b>${money(total)}</b></div>
+      ${gstMode && customerGstin ? `<div class="info-row"><span>Customer GSTIN</span><b>${esc(customerGstin)}</b></div>` : ""}
+      ${gstMode && placeOfSupply ? `<div class="info-row"><span>Place of Supply</span><b>${esc(placeOfSupply)}</b></div>` : ""}
+      ${gstMode && supplyType ? `<div class="info-row"><span>Supply Type</span><b>${esc(supplyType)}</b></div>` : ""}
     </div>
   </div>
   <table class="inv-items">
-    <thead><tr><th class="c" style="width:44px">#</th><th>Item Description</th><th class="c" style="width:60px">Qty</th><th class="r" style="width:100px">Rate (₹)</th><th class="r" style="width:110px">Amount (₹)</th></tr></thead>
+    <thead><tr><th class="c" style="width:44px">#</th><th>Item Description</th>${gstMode ? `<th class="c" style="width:80px">HSN/SAC</th>` : ""}<th class="c" style="width:60px">Qty</th><th class="r" style="width:100px">Rate (₹)</th><th class="r" style="width:110px">Amount (₹)</th></tr></thead>
     <tbody>${itemRows}</tbody>
-    <tr class="tot-row"><td colspan="4" style="text-align:right">Grand Total</td><td class="r">${money(total)}</td></tr>
+    ${gstMode ? "" : `<tr class="tot-row"><td colspan="4" style="text-align:right">Grand Total</td><td class="r">${money(total)}</td></tr>`}
   </table>
+  ${taxSummary}
   ${moduleSummary}
   <div class="amount-words"><b>Amount In Words:</b> ${numToWords(Math.round(total))} Rupees Only</div>
   <table class="pay-table">
