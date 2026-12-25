@@ -45,7 +45,9 @@ const ALL_MENUS: string[] = [
   "Dashboard",
   "Module Repair",
   "Sales / Invoice",
+  "Sales Returns",
   "Purchase",
+  "Purchase Returns",
   "BOM Assembly",
   "Payments / Ledger",
   "Bank Passbook & Expenses",
@@ -81,7 +83,9 @@ const ACCESS: Record<StaffRole, string[]> = {
   accountant: [
     "Dashboard",
     "Sales / Invoice",
+    "Sales Returns",
     "Purchase",
+    "Purchase Returns",
     "BOM Assembly",
     "Payments / Ledger",
     "Bank Passbook & Expenses",
@@ -99,6 +103,7 @@ const ACCESS: Record<StaffRole, string[]> = {
   // Store person: sirf Purchase + Stock (Item Master, labels, vendor).
   store: [
     "Purchase",
+    "Purchase Returns",
     "BOM Assembly",
     "Item Master",
     "Label Print",

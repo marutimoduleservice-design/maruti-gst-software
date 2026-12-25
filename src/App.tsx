@@ -21,7 +21,9 @@ import SyncBanner from "./components/SyncBanner";
 import Customers from "./pages/Customers";
 import JobCards from "./pages/JobCards";
 import Invoices from "./pages/Invoices";
+import SalesReturns from "./pages/SalesReturns";
 import Purchase from "./pages/Purchase";
+import PurchaseReturns from "./pages/PurchaseReturns";
 import BomAssembly from "./pages/BomAssembly";
 import PaymentsLedger from "./pages/PaymentsLedger";
 import BankPassbook from "./pages/BankPassbook";
@@ -55,7 +57,9 @@ const mainMenuItems: MenuItem[] = [
   { name: "Dashboard", icon: "⌂" },
   { name: "Module Repair", icon: "🔧" },
   { name: "Sales / Invoice", icon: "🧾" },
+  { name: "Sales Returns", icon: "↩️" },
   { name: "Purchase", icon: "📦" },
+  { name: "Purchase Returns", icon: "📤" },
   { name: "BOM Assembly", icon: "🧩" },
   { name: "Payments / Ledger", icon: "₹" },
   { name: "Bank Passbook & Expenses", icon: "💰" },
@@ -361,7 +365,7 @@ function App() {
       const [jobsRes, invoicesRes, purchasesRes, bankRes, customersRes, itemsRes, invoiceItemsRes, asmRes, asmItemRes] = await Promise.all([
         sc("job_cards").select("*"),
         sc("invoices").select("id, invoice_no, invoice_date, total_amount, customer_id"),
-        sc("purchases").select("id, inward_no, item_name, quantity, rate, total_amount, vendor_name, created_at"),
+        sc("purchases").select("*"),
         sc("bank_transactions").select("*"),
         sc("customers").select("id, customer_name, business_name"),
         sc("items").select("id, item_code, item_name, opening_stock, purchase_price, cost_price, min_stock"),
@@ -857,7 +861,9 @@ function App() {
         />
       );
     if (activeMenu === "Sales / Invoice") return <Invoices />;
+    if (activeMenu === "Sales Returns") return <SalesReturns />;
     if (activeMenu === "Purchase") return <Purchase />;
+    if (activeMenu === "Purchase Returns") return <PurchaseReturns />;
     if (activeMenu === "BOM Assembly") return <BomAssembly />;
     if (activeMenu === "Payments / Ledger") return <PaymentsLedger />;
     if (activeMenu === "Bank Passbook & Expenses") return <BankPassbook />;

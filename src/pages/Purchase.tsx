@@ -259,10 +259,12 @@ function Purchase() {
       if (error) {
         console.error("Purchases fetch error:", error);
       } else {
-        const mapped = (purchaseData || []).map((p: any) => ({
-          ...p,
-          inward_no: p.inward_no || p.purchase_no || `INW-${p.id}`,
-        }));
+        const mapped = (purchaseData || [])
+          .filter((p: any) => (p.entry_type || "Purchase") !== "Purchase Return")
+          .map((p: any) => ({
+            ...p,
+            inward_no: p.inward_no || p.purchase_no || `INW-${p.id}`,
+          }));
         setPurchases(mapped as PurchaseRecord[]);
       }
     } catch (err) {

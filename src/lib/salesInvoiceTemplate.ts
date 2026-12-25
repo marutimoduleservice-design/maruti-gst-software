@@ -486,8 +486,10 @@ export const buildSalesInvoiceBody = async (params: {
   const gstTax = gstCgst + gstSgst + gstIgst;
   const gstTaxable = Number(inv.taxable_amount || 0) || itemTaxable || (gstTax > 0 ? total - gstTax : 0);
   const roundOff = Number(inv.round_off || 0);
+  const shippingCharges = Number(inv.shipping_charges || 0);
+  const isCreditNote = String(inv.invoice_type || "").trim().toLowerCase() === "credit note";
   // Non-GST company par kabhi bhi tax section nahi dikhana.
-  const gstMode = Boolean(COMPANY.gstin) && (gstTaxable > 0 || gstTax > 0);
+  const gstMode = Boolean(COMPANY.gstin) && (Math.abs(gstTaxable) > 0 || Math.abs(gstTax) > 0);
   const customerGstin = String(inv.customer_gstin || customer?.gst_number || "");
   const placeOfSupply = String(inv.place_of_supply || customer?.state_name || "");
   const supplyType = String(inv.supply_type || "");
@@ -543,12 +545,13 @@ export const buildSalesInvoiceBody = async (params: {
     ? `<table class="pay-table" style="margin:10px 0 4px">
         <tbody>
           <tr><td style="text-align:right">Taxable Value</td><td class="r" style="width:150px">${money(gstTaxable)}</td></tr>
-          ${gstIgst > 0
+          ${Math.abs(gstIgst) > 0
             ? `<tr><td style="text-align:right">IGST</td><td class="r">${money(gstIgst)}</td></tr>`
             : `<tr><td style="text-align:right">CGST</td><td class="r">${money(gstCgst)}</td></tr>
                <tr><td style="text-align:right">SGST</td><td class="r">${money(gstSgst)}</td></tr>`}
           ${roundOff !== 0 ? `<tr><td style="text-align:right">Round Off</td><td class="r">${money(roundOff)}</td></tr>` : ""}
-          <tr class="tot-row"><td style="text-align:right">Grand Total</td><td class="r">${money(total)}</td></tr>
+          ${shippingCharges > 0 ? `<tr><td style="text-align:right">Shipping / Courier</td><td class="r">${money(shippingCharges)}</td></tr>` : ""}
+          <tr class="tot-row"><td style="text-align:right">${isCreditNote ? "Total Credit" : "Grand Total"}</td><td class="r">${money(total)}</td></tr>
         </tbody>
       </table>`
     : "";
@@ -583,7 +586,7 @@ export const buildSalesInvoiceBody = async (params: {
   <li>${gstMode ? "This is a GST invoice." : "This is a non-GST invoice."} Goods once sold will not take back. MSME/Udyam Registration No. ${esc(COMPANY.udyam_number)}</li>
 </ol>`;
   return `
-  <div class="doc-title">INVOICE</div>
+  <div class="doc-title">${isCreditNote ? "CREDIT NOTE" : "INVOICE"}</div>
   <div class="doc-band">${esc(String(inv.invoice_no || ""))} &nbsp;•&nbsp; ${esc(fmtDate(inv.invoice_date))}</div>
   <div class="meta-grid">
     <div class="party-box">
@@ -602,6 +605,12 @@ export const buildSalesInvoiceBody = async (params: {
       ${gstMode && customerGstin ? `<div class="info-row"><span>Customer GSTIN</span><b>${esc(customerGstin)}</b></div>` : ""}
       ${gstMode && placeOfSupply ? `<div class="info-row"><span>Place of Supply</span><b>${esc(placeOfSupply)}</b></div>` : ""}
       ${gstMode && supplyType ? `<div class="info-row"><span>Supply Type</span><b>${esc(supplyType)}</b></div>` : ""}
+      ${inv.sales_channel && inv.sales_channel !== "Direct" ? `<div class="info-row"><span>Sales Channel</span><b>${esc(inv.sales_channel)}</b></div>` : ""}
+      ${inv.channel_order_id ? `<div class="info-row"><span>Order ID</span><b>${esc(inv.channel_order_id)}</b></div>` : ""}
+      ${inv.courier_name ? `<div class="info-row"><span>Courier</span><b>${esc(inv.courier_name)}</b></div>` : ""}
+      ${inv.awb_number ? `<div class="info-row"><span>AWB No</span><b>${esc(inv.awb_number)}</b></div>` : ""}
+      ${inv.tracking_no ? `<div class="info-row"><span>Tracking No</span><b>${esc(inv.tracking_no)}</b></div>` : ""}
+      ${inv.rto_status ? `<div class="info-row"><span>Delivery Status</span><b>${esc(inv.rto_status)}</b></div>` : ""}
     </div>
   </div>
   <table class="inv-items">
@@ -611,7 +620,8 @@ export const buildSalesInvoiceBody = async (params: {
   </table>
   ${taxSummary}
   ${moduleSummary}
-  <div class="amount-words"><b>Amount In Words:</b> ${numToWords(Math.round(total))} Rupees Only</div>
+  ${shippingCharges > 0 && !gstMode ? `<div class="amount-words"><b>Shipping / Courier:</b> ${money(shippingCharges)}</div>` : ""}
+  <div class="amount-words"><b>Amount In Words:</b> ${numToWords(Math.abs(Math.round(total)))} Rupees Only</div>
   <table class="pay-table">
     <tr class="tot-row"><td class="r" style="text-align:left;background:#f8fafc" colspan="5"><b>Payment Details — For ${esc(COMPANY.bank_account_holder || COMPANY.name)}</b></td></tr>
     <tr><td>Account Name</td><td><b>${esc(COMPANY.bank_account_holder || COMPANY.name)}</b></td><td>Account No.</td><td><b>${esc(COMPANY.bank_account_number || "")}</b></td></tr>

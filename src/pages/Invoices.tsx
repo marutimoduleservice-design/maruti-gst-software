@@ -45,6 +45,15 @@ type Invoice = {
   sgst_amount?: number | null;
   igst_amount?: number | null;
   round_off?: number | null;
+  sales_channel?: string | null;
+  channel_order_id?: string | null;
+  courier_name?: string | null;
+  awb_number?: string | null;
+  tracking_no?: string | null;
+  shipping_charges?: number | null;
+  cod_amount?: number | null;
+  rto_status?: string | null;
+  original_invoice_no?: string | null;
 };
 
 type ItemMaster = {
@@ -147,10 +156,23 @@ const [invoicedQtyByJob, setInvoicedQtyByJob] = useState<Record<string, number>>
   const [selectedJob, setSelectedJob] = useState<JobCard | null>(null);
   const [lineItems, setLineItems] = useState<LineItem[]>([]);
 
+  // Online business / marketplace details (invoice header par save hote hain).
+  const [salesChannel, setSalesChannel] = useState("Direct");
+  const [channelOrderId, setChannelOrderId] = useState("");
+  const [courierName, setCourierName] = useState("");
+  const [awbNumber, setAwbNumber] = useState("");
+  const [trackingNo, setTrackingNo] = useState("");
+  const [shippingCharges, setShippingCharges] = useState("");
+  const [codAmount, setCodAmount] = useState("");
+  const [rtoStatus, setRtoStatus] = useState("");
+
   // Company GST identity — isse intra-state (CGST+SGST) ya inter-state (IGST)
   // decide hota hai. Non-GST company par tax add bilkul nahi hota.
   const [companyStateCode, setCompanyStateCode] = useState("");
   const [gstEnabled, setGstEnabled] = useState(false);
+
+  // Credit notes apne alag page (Sales Returns) me dikhte hain.
+  const salesInvoices = invoices.filter((inv) => inv.invoice_type !== "Credit Note");
 
   const invoiceCols = {
     invoice_no: (i: any) => String(i.invoice_no || ""),
@@ -161,7 +183,7 @@ const [invoicedQtyByJob, setInvoicedQtyByJob] = useState<Record<string, number>>
     job_no: (i: any) => String(i.job_cards?.job_no || (i.job_card_id ? `JC-${i.job_card_id}` : "")),
     total_amount: (i: any) => Number(i.total_amount || 0),
   } as const;
-  const { sort, sorted: sortedInvoices } = useSortedRows(invoices, invoiceCols, "invoice_date", "desc");
+  const { sort, sorted: sortedInvoices } = useSortedRows(salesInvoices, invoiceCols, "invoice_date", "desc");
 
   const loadData = async () => {
     setLoading(true);
@@ -286,10 +308,33 @@ const [invoicedQtyByJob, setInvoicedQtyByJob] = useState<Record<string, number>>
       })));
     }
     if (purchaseRes.data) {
-      const stockRows: PurchaseItem[] = (purchaseRes.data as any[]).map((purchase) => {
+      // Purchase returns original inward batch se qty kam karte hain, isliye
+      // return rows ko alag stock row ki tarah mat dikhao — original row se minus karo.
+      const returnedByPurchaseKey: Record<string, number> = {};
+      (purchaseRes.data as any[]).forEach((p) => {
+        if ((p.entry_type || "Purchase") !== "Purchase Return") return;
+        const key = getPurchaseLineKey({
+          inward_no: String(p.original_inward_no || p.inward_no || p.purchase_no || ""),
+          item_name: String(p.item_name || ""),
+        });
+        returnedByPurchaseKey[key] =
+          (returnedByPurchaseKey[key] || 0) + Math.abs(Number(p.quantity) || 0);
+      });
+
+      const stockRows: PurchaseItem[] = (purchaseRes.data as any[])
+        .filter((p) => (p.entry_type || "Purchase") !== "Purchase Return")
+        .map((purchase) => {
         const matchedItem = masterRows.find((item) =>
           (purchase.item_code && item.item_code && String(purchase.item_code).toLowerCase() === String(item.item_code).toLowerCase()) ||
           (purchase.item_name && item.item_name && String(purchase.item_name).trim().toLowerCase() === String(item.item_name).trim().toLowerCase())
+        );
+        const purchaseKey = getPurchaseLineKey({
+          inward_no: String(purchase.inward_no || purchase.purchase_no || `INW-${purchase.id}`),
+          item_name: String(purchase.item_name || ""),
+        });
+        const netQty = Math.max(
+          0,
+          Number(purchase.quantity || 0) - Number(returnedByPurchaseKey[purchaseKey] || 0),
         );
         return {
           id: Number(purchase.id),
@@ -297,7 +342,7 @@ const [invoicedQtyByJob, setInvoicedQtyByJob] = useState<Record<string, number>>
           item_id: Number(matchedItem?.id || purchase.item_id || 0),
           item_name: String(purchase.item_name || matchedItem?.item_name || "Spare Part"),
           item_code: purchase.item_code || matchedItem?.item_code || "",
-          quantity: Number(purchase.quantity || 0),
+          quantity: netQty,
           purchase_rate: Number(purchase.rate || purchase.purchase_rate || 0),
           item_master: matchedItem,
         };
@@ -823,8 +868,10 @@ if (repStats.pending > 0) {
   const sgstTotal = round2(computedLines.reduce((s, l) => s + l.sgst, 0));
   const igstTotal = round2(computedLines.reduce((s, l) => s + l.igst, 0));
   const grossTotal = round2(taxableTotal + cgstTotal + sgstTotal + igstTotal);
-  const roundOffValue = gstEnabled ? roundOff(grossTotal) : 0;
-  const grandTotal = round2(grossTotal + roundOffValue);
+  const shippingValue = Math.max(0, Number(shippingCharges) || 0);
+  const preRoundTotal = round2(grossTotal + shippingValue);
+  const roundOffValue = gstEnabled ? roundOff(preRoundTotal) : 0;
+  const grandTotal = round2(preRoundTotal + roundOffValue);
 
   const handleEditInvoice = async (inv: Invoice) => {
     try {
@@ -851,6 +898,15 @@ if (repStats.pending > 0) {
       setSelectedCustomerId(String(inv.customer_id));
       setSelectedJobCardId(inv.job_card_id ? String(inv.job_card_id) : "");
       setLineItems([]);
+
+      setSalesChannel(inv.sales_channel || "Direct");
+      setChannelOrderId(inv.channel_order_id || "");
+      setCourierName(inv.courier_name || "");
+      setAwbNumber(inv.awb_number || "");
+      setTrackingNo(inv.tracking_no || "");
+      setShippingCharges(inv.shipping_charges ? String(inv.shipping_charges) : "");
+      setCodAmount(inv.cod_amount ? String(inv.cod_amount) : "");
+      setRtoStatus(inv.rto_status || "");
 
       const cust = customers.find(c => c.id === inv.customer_id);
       setSelectedCustomerName(cust?.business_name || cust?.customer_name || inv.customers?.business_name || inv.customers?.customer_name || "");
@@ -1047,7 +1103,9 @@ const handleDeleteInvoice = async (inv: Invoice) => {
       { data: purchaseRows, error: purchaseError },
       { data: soldRows, error: soldError },
     ] = await Promise.all([
-      sc("purchases").select("inward_no, purchase_no, item_name, item_code, quantity"),
+      sc("purchases").select(
+        "inward_no, purchase_no, item_name, item_code, quantity, entry_type, original_inward_no",
+      ),
       sc("invoice_items").select("invoice_id, inward_no, item_name, quantity")
     ]);
     if (purchaseError) throw purchaseError;
@@ -1068,7 +1126,20 @@ const handleDeleteInvoice = async (inv: Invoice) => {
     }
 
     const purchasedByKey: Record<string, number> = {};
+    const returnedByKey: Record<string, number> = {};
     (purchaseRows || []).forEach((purchase: any) => {
+      // Purchase return rows original inward batch se qty kam karte hain — inhe
+      // purchases me add mat karo, warna return ka stock available me count ho jata.
+      if ((purchase.entry_type || "Purchase") === "Purchase Return") {
+        const returnKey = getPurchaseLineKey({
+          inward_no: String(purchase.original_inward_no || purchase.inward_no || purchase.purchase_no || ""),
+          item_code: purchase.item_code,
+          item_name: purchase.item_name || "",
+        });
+        returnedByKey[returnKey] =
+          (returnedByKey[returnKey] || 0) + Math.abs(Number(purchase.quantity) || 0);
+        return;
+      }
       const key = getPurchaseLineKey({
         inward_no: String(purchase.inward_no || purchase.purchase_no || ""),
         item_code: purchase.item_code,
@@ -1111,7 +1182,13 @@ const handleDeleteInvoice = async (inv: Invoice) => {
     });
 
     const availableFor = (key: string) =>
-      Math.max(0, (purchasedByKey[key] || 0) - (soldByKey[key] || 0) - (consumedByKey[key] || 0));
+      Math.max(
+        0,
+        (purchasedByKey[key] || 0) -
+          (returnedByKey[key] || 0) -
+          (soldByKey[key] || 0) -
+          (consumedByKey[key] || 0),
+      );
 
     const requestedByKey: Record<string, number> = {};
     lineItems.forEach((line) => {
@@ -1264,6 +1341,32 @@ const handleDeleteInvoice = async (inv: Invoice) => {
 
       if (error) throw error;
 
+      // Online channel / courier details invoice header par save karo.
+      // Migration na chali ho to invoice phir bhi save rahe — sirf warning.
+      const savedInvoiceId = Number((result as any)?.invoice_id || editingInvoiceId || 0);
+      if (savedInvoiceId) {
+        try {
+          const { error: metaError } = await supabase
+            .from("invoices")
+            .update({
+              sales_channel: salesChannel || "Direct",
+              channel_order_id: channelOrderId || null,
+              courier_name: courierName || null,
+              awb_number: awbNumber || null,
+              tracking_no: trackingNo || null,
+              shipping_charges: Number(shippingCharges) || 0,
+              cod_amount: Number(codAmount) || 0,
+              rto_status: rtoStatus || null,
+            })
+            .eq("id", savedInvoiceId);
+          if (metaError) {
+            console.warn("Online order details save nahi hue:", metaError.message);
+          }
+        } catch (metaErr) {
+          console.warn("Online order details save nahi hue:", metaErr);
+        }
+      }
+
       const invoiceNo = (result as any)?.invoice_no || "";
       const rep = (result as any)?.repairing_pending;
       const closed = (result as any)?.job_card_closed;
@@ -1283,6 +1386,14 @@ const handleDeleteInvoice = async (inv: Invoice) => {
       setSelectedCustomerName("");
       setSelectedCustomerMobile("");
       setLineItems([]);
+      setSalesChannel("Direct");
+      setChannelOrderId("");
+      setCourierName("");
+      setAwbNumber("");
+      setTrackingNo("");
+      setShippingCharges("");
+      setCodAmount("");
+      setRtoStatus("");
       loadData();
     } catch (err: any) {
       alert("Error: " + err.message);
@@ -1398,6 +1509,63 @@ const handleDeleteInvoice = async (inv: Invoice) => {
           <div>
             <label style={{ fontSize: 12, fontWeight: "bold", display: "block", marginBottom: 5 }}>Invoice Date</label>
             <input type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} style={{ width: "100%", padding: 10, borderRadius: 6, border: "1px solid #ccc" }} />
+          </div>
+        </div>
+
+        <div style={{ background: "#f8fafc", border: "1px dashed #cbd5e1", borderRadius: 8, padding: 14, marginBottom: 15 }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: "#334155", marginBottom: 10 }}>
+            🌐 Online / Channel & Shipping Details <span style={{ fontWeight: 500, color: "#64748b" }}>(optional)</span>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12 }}>
+            <div>
+              <label style={{ fontSize: 11, fontWeight: "bold", display: "block", marginBottom: 4 }}>Sales Channel</label>
+              <select value={salesChannel} onChange={(e) => setSalesChannel(e.target.value)} style={{ width: "100%", padding: 9, borderRadius: 6, border: "1px solid #ccc" }}>
+                <option>Direct</option>
+                <option>Shopify</option>
+                <option>Amazon</option>
+                <option>Flipkart</option>
+                <option>Meesho</option>
+                <option>Website</option>
+                <option>WhatsApp</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div>
+              <label style={{ fontSize: 11, fontWeight: "bold", display: "block", marginBottom: 4 }}>Marketplace Order ID</label>
+              <input type="text" value={channelOrderId} onChange={(e) => setChannelOrderId(e.target.value)} placeholder="e.g. AMZ-123456" style={{ width: "100%", padding: 9, borderRadius: 6, border: "1px solid #ccc" }} />
+            </div>
+            <div>
+              <label style={{ fontSize: 11, fontWeight: "bold", display: "block", marginBottom: 4 }}>Courier</label>
+              <input type="text" value={courierName} onChange={(e) => setCourierName(e.target.value)} placeholder="Delhivery / Shiprocket / Blue Dart" style={{ width: "100%", padding: 9, borderRadius: 6, border: "1px solid #ccc" }} />
+            </div>
+            <div>
+              <label style={{ fontSize: 11, fontWeight: "bold", display: "block", marginBottom: 4 }}>AWB / Tracking No</label>
+              <input type="text" value={awbNumber} onChange={(e) => setAwbNumber(e.target.value)} placeholder="AWB number" style={{ width: "100%", padding: 9, borderRadius: 6, border: "1px solid #ccc" }} />
+            </div>
+            <div>
+              <label style={{ fontSize: 11, fontWeight: "bold", display: "block", marginBottom: 4 }}>Courier Tracking No</label>
+              <input type="text" value={trackingNo} onChange={(e) => setTrackingNo(e.target.value)} placeholder="Tracking link/number" style={{ width: "100%", padding: 9, borderRadius: 6, border: "1px solid #ccc" }} />
+            </div>
+            <div>
+              <label style={{ fontSize: 11, fontWeight: "bold", display: "block", marginBottom: 4 }}>Shipping Charges (₹)</label>
+              <input type="number" min="0" value={shippingCharges} onChange={(e) => setShippingCharges(e.target.value)} placeholder="0" style={{ width: "100%", padding: 9, borderRadius: 6, border: "1px solid #ccc" }} />
+            </div>
+            <div>
+              <label style={{ fontSize: 11, fontWeight: "bold", display: "block", marginBottom: 4 }}>COD Amount (₹)</label>
+              <input type="number" min="0" value={codAmount} onChange={(e) => setCodAmount(e.target.value)} placeholder="0" style={{ width: "100%", padding: 9, borderRadius: 6, border: "1px solid #ccc" }} />
+            </div>
+            <div>
+              <label style={{ fontSize: 11, fontWeight: "bold", display: "block", marginBottom: 4 }}>RTO / Delivery Status</label>
+              <select value={rtoStatus} onChange={(e) => setRtoStatus(e.target.value)} style={{ width: "100%", padding: 9, borderRadius: 6, border: "1px solid #ccc" }}>
+                <option value="">—</option>
+                <option>Pending</option>
+                <option>Shipped</option>
+                <option>Delivered</option>
+                <option>RTO In Transit</option>
+                <option>RTO Delivered</option>
+                <option>Cancelled</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -1544,6 +1712,12 @@ const handleDeleteInvoice = async (inv: Invoice) => {
                     <td style={{ padding: "2px 0", color: "#475569" }}>Round Off</td>
                     <td style={{ padding: "2px 0", textAlign: "right" }}>₹ {roundOffValue.toFixed(2)}</td>
                   </tr>
+                  {shippingValue > 0 && (
+                    <tr>
+                      <td style={{ padding: "2px 0", color: "#475569" }}>Shipping / Courier</td>
+                      <td style={{ padding: "2px 0", textAlign: "right" }}>₹ {shippingValue.toFixed(2)}</td>
+                    </tr>
+                  )}
                   <tr>
                     <td style={{ padding: "6px 0 0", color: "#64748b", fontSize: 12 }} colSpan={2}>
                       {supplyType}{placeOfSupplyName ? ` • Place of Supply: ${placeOfSupplyName}` : ""}
@@ -1555,6 +1729,9 @@ const handleDeleteInvoice = async (inv: Invoice) => {
             )}
             <label style={{ fontSize: 11, fontWeight: "bold", display: "block", color: "#64748b" }}>Grand Total Bill (₹)</label>
             <strong style={{ color: "#166534", fontSize: 20 }}>₹ {grandTotal.toFixed(2)}</strong>
+            {!gstEnabled && shippingValue > 0 && (
+              <div style={{ fontSize: 12, color: "#475569" }}>Includes Shipping / Courier: ₹ {shippingValue.toFixed(2)}</div>
+            )}
             <div style={{ fontSize: 12, color: "#475569", marginTop: 4, fontStyle: "italic" }}>{amountInWords(grandTotal)}</div>
           </div>
           <div>
@@ -1580,6 +1757,7 @@ const handleDeleteInvoice = async (inv: Invoice) => {
                 <SortTh label="Date" active={sort.key === "invoice_date"} dir={sort.dir} onToggle={() => sort.toggle("invoice_date")} />
                 <SortTh label="Type" active={sort.key === "invoice_type"} dir={sort.dir} onToggle={() => sort.toggle("invoice_type")} />
                 <SortTh label="Customer Name" active={sort.key === "customer_name"} dir={sort.dir} onToggle={() => sort.toggle("customer_name")} />
+                <th>Channel / Order</th>
                 <SortTh label="Job Ref" active={sort.key === "job_no"} dir={sort.dir} onToggle={() => sort.toggle("job_no")} />
                 <SortTh label="Total Amount" active={sort.key === "total_amount"} dir={sort.dir} onToggle={() => sort.toggle("total_amount")} align="right" />
                 <th>Actions</th>
@@ -1587,9 +1765,9 @@ const handleDeleteInvoice = async (inv: Invoice) => {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={7} style={{ textAlign: "center", padding: 20 }}>Loading...</td></tr>
-              ) : invoices.length === 0 ? (
-                <tr><td colSpan={7} style={{ textAlign: "center", padding: 20 }}>No invoices found.</td></tr>
+                <tr><td colSpan={8} style={{ textAlign: "center", padding: 20 }}>Loading...</td></tr>
+              ) : salesInvoices.length === 0 ? (
+                <tr><td colSpan={8} style={{ textAlign: "center", padding: 20 }}>No invoices found.</td></tr>
               ) : (
                 sortedInvoices.map((inv) => (
                   <tr key={inv.id}>
@@ -1597,6 +1775,11 @@ const handleDeleteInvoice = async (inv: Invoice) => {
                     <td>{fmtDate(inv.invoice_date)}</td>
                     <td>{inv.invoice_type}</td>
                     <td>{inv.customers?.business_name || inv.customers?.customer_name || "—"}</td>
+                    <td style={{ fontSize: 12 }}>
+                      <div style={{ fontWeight: 700 }}>{inv.sales_channel || "Direct"}</div>
+                      {inv.channel_order_id && <div style={{ color: "#64748b" }}>{inv.channel_order_id}</div>}
+                      {inv.awb_number && <div style={{ color: "#64748b" }}>AWB: {inv.awb_number}</div>}
+                    </td>
                     <td>{inv.job_cards?.job_no || `JC-${inv.job_card_id}` || "—"}</td>
                     <td><strong style={{ color: "#166534" }}>₹ {inv.total_amount}</strong></td>
                     <td style={{ display: "flex", gap: "6px" }}>

@@ -41,6 +41,7 @@ function Stock() {
 
   const [selectedStatus, setSelectedStatus] = useState("All");
   const [selectedItemName, setSelectedItemName] = useState("All");
+  const [showReorder, setShowReorder] = useState(false);
 
   // Auto Suggest Min Stock - analysis state
   const [suggestedMin, setSuggestedMin] = useState<Record<number, number>>({});
@@ -64,8 +65,7 @@ function Stock() {
       const allItems: ItemRecord[] = (itemsData || []) as ItemRecord[];
 
       // 2. Fetch All Purchases (Inward Stock)
-      const { data: purchaseData } = await sc("purchases")
-        .select("inward_no, item_name, item_code, quantity, rate");
+      const { data: purchaseData } = await sc("purchases").select("*");
 
       // 2b. BOM Assembly — optional table (migration na chali ho to feature off)
       let assemblyData: any[] = [];
@@ -125,12 +125,19 @@ function Stock() {
 
       const inwardKey = (inwardNo: string, itemId: number) => `${String(inwardNo).trim().toLowerCase()}|${itemId}`;
 
-      // Calculate Purchases (INWARD) - Har inward_no ke liye alag track
+      // Calculate Purchases (INWARD) - Har inward_no ke liye alag track.
+      // Purchase return rows negative qty ke saath aate hain aur original inward
+      // batch se net hote hain, warna stock value galat (zyada) dikhti hai.
       (purchaseData || []).forEach((p: any) => {
         const qty = Number(p.quantity || 0);
         const rate = Number(p.rate || 0);
         const matched = findItem(p.item_name, p.item_code);
-        const inwNo = String(p.inward_no || p.purchase_no || "").trim();
+        const isReturn = (p.entry_type || "Purchase") === "Purchase Return";
+        const inwNo = String(
+          isReturn
+            ? p.original_inward_no || p.inward_no || p.purchase_no || ""
+            : p.inward_no || p.purchase_no || "",
+        ).trim();
 
         if (matched && inwNo) {
           const key = inwardKey(inwNo, matched.id);
@@ -251,7 +258,14 @@ function Stock() {
               const before = entry.qty;
               const sold = Math.min(qty, before);
               entry.qty = Math.max(0, before - sold);
-              entry.value = before > 0 ? entry.value * (entry.qty / before) : 0;
+              // Sale (qty > 0) batch value ko proportionally ghatata hai.
+              // Credit note / return (qty < 0) batch me wapas add karta hai —
+              // agar batch pehle hi 0 ho chuka tha to value rate se restore karo.
+              if (before > 0) {
+                entry.value = entry.value * (entry.qty / before);
+              } else if (entry.qty > 0) {
+                entry.value = entry.qty * (entry.rate || 0);
+              }
             }
           }
         }
@@ -472,6 +486,68 @@ function Stock() {
     );
   }, [filteredData]);
 
+  // Reorder list — low/out of stock items with suggested purchase qty.
+  const reorderRows = useMemo(() => {
+    return stockList
+      .filter((item) => item.current_stock <= 0 || item.status !== "In Stock")
+      .map((item) => {
+        const target = Math.max(
+          Number(item.suggested_min ?? item.min_stock ?? 5) || 5,
+          1,
+        );
+        const orderQty = Math.max(0, Math.ceil(target - item.current_stock));
+        const estValue = orderQty * (Number(item.rate) || 0);
+        return { ...item, reorder_target: target, order_qty: orderQty, est_value: estValue };
+      })
+      .sort((a, b) => {
+        if (a.current_stock <= 0 && b.current_stock > 0) return -1;
+        if (b.current_stock <= 0 && a.current_stock > 0) return 1;
+        return a.item_name.localeCompare(b.item_name);
+      });
+  }, [stockList]);
+
+  const exportReorderCsv = () => {
+    if (reorderRows.length === 0) {
+      alert("Sab items ka stock theek hai — koi reorder zaroori nahi!");
+      return;
+    }
+    const headers = [
+      "Item Code",
+      "Item Name",
+      "Current Stock",
+      "Min Stock",
+      "Suggested Min",
+      "Reorder Qty",
+      "Purchase Rate (₹)",
+      "Estimated Purchase Value (₹)",
+      "Status",
+    ];
+    const rows = reorderRows.map((item) => [
+      `"${item.item_code}"`,
+      `"${item.item_name}"`,
+      item.current_stock,
+      Number(item.min_stock || 0),
+      item.suggested_min ?? "",
+      item.order_qty,
+      Number(item.rate || 0).toFixed(2),
+      item.est_value.toFixed(2),
+      `"${item.status}"`,
+    ]);
+    const csvContent =
+      "data:text/csv;charset=utf-8," +
+      [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute(
+      "download",
+      `Reorder_List_${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   // Export CSV
   const exportToCSV = () => {
     if (filteredData.length === 0) {
@@ -588,6 +664,21 @@ function Stock() {
             </button>
           )}
           <button
+            onClick={() => setShowReorder((v) => !v)}
+            style={{
+              background: showReorder ? "#b45309" : "#f59e0b",
+              color: "#fff",
+              border: "none",
+              padding: "9px 16px",
+              borderRadius: 8,
+              fontWeight: 700,
+              fontSize: 13,
+              cursor: "pointer",
+            }}
+          >
+            📋 Reorder List ({reorderRows.length})
+          </button>
+          <button
             onClick={exportToCSV}
             style={{
               background: "#0284c7",
@@ -646,6 +737,91 @@ function Stock() {
           <small style={{ color: "#64748b", fontSize: 11 }}>Current Asset Value</small>
         </div>
       </div>
+
+      {/* LOW STOCK / REORDER LIST */}
+      {showReorder && (
+        <div
+          style={{
+            background: "#fff",
+            border: "1px solid #fcd34d",
+            borderRadius: 14,
+            marginBottom: 20,
+            overflow: "hidden",
+            boxShadow: "0 2px 10px rgba(0,0,0,0.03)",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: 16, background: "#fffbeb", flexWrap: "wrap" }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 17, color: "#92400e" }}>Low Stock / Reorder List</h2>
+              <p style={{ margin: "3px 0 0", fontSize: 12, color: "#78716c" }}>
+                Kitna maal order karna hai — suggested min ke hisaab se auto calculate.
+              </p>
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button onClick={exportReorderCsv} style={{ background: "#059669", color: "#fff", border: "none", padding: "8px 12px", borderRadius: 8, fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
+                📥 Export Reorder CSV
+              </button>
+              <button onClick={() => window.print()} style={{ background: "#475569", color: "#fff", border: "none", padding: "8px 12px", borderRadius: 8, fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
+                🖨 Print
+              </button>
+            </div>
+          </div>
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
+              <thead>
+                <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
+                  <th style={thStyle}>Item</th>
+                  <th style={{ ...thStyle, textAlign: "right" }}>Current</th>
+                  <th style={{ ...thStyle, textAlign: "right" }}>Min</th>
+                  <th style={{ ...thStyle, textAlign: "right" }}>Reorder Qty</th>
+                  <th style={{ ...thStyle, textAlign: "right" }}>Rate</th>
+                  <th style={{ ...thStyle, textAlign: "right" }}>Est. Value</th>
+                  <th style={{ ...thStyle, textAlign: "center" }}>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {reorderRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} style={{ padding: 24, textAlign: "center", color: "#15803d", fontWeight: 700 }}>
+                      ✅ Sab items ka stock minimum level se upar hai.
+                    </td>
+                  </tr>
+                ) : (
+                  reorderRows.map((item) => (
+                    <tr key={`reorder-${item.id}`} style={{ borderBottom: "1px solid #f1f5f9", fontSize: 13 }}>
+                      <td style={tdStyle}>
+                        <strong style={{ color: "#0f172a" }}>{item.item_name}</strong>
+                        <div style={{ fontSize: 11, color: "#64748b" }}>{item.item_code}</div>
+                      </td>
+                      <td style={{ ...tdStyle, textAlign: "right", fontWeight: 800, color: item.current_stock <= 0 ? "#b91c1c" : "#92400e" }}>{item.current_stock}</td>
+                      <td style={{ ...tdStyle, textAlign: "right", color: "#64748b" }}>{Number(item.min_stock || 0)}</td>
+                      <td style={{ ...tdStyle, textAlign: "right", fontWeight: 800, color: "#7c3aed" }}>{item.order_qty}</td>
+                      <td style={{ ...tdStyle, textAlign: "right" }}>₹ {Number(item.rate || 0).toFixed(2)}</td>
+                      <td style={{ ...tdStyle, textAlign: "right" }}>₹ {item.est_value.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+                      <td style={{ ...tdStyle, textAlign: "center" }}>
+                        <span style={{ background: item.status === "Out of Stock" ? "#fee2e2" : "#fef3c7", color: item.status === "Out of Stock" ? "#991b1b" : "#92400e", padding: "4px 10px", borderRadius: 20, fontSize: 11, fontWeight: 700 }}>
+                          {item.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+              {reorderRows.length > 0 && (
+                <tfoot>
+                  <tr style={{ background: "#fffbeb" }}>
+                    <td style={{ ...tdStyle, fontWeight: 800 }} colSpan={3}>Total reorder ({reorderRows.length} items)</td>
+                    <td style={{ ...tdStyle, textAlign: "right", fontWeight: 800 }}>{reorderRows.reduce((s, r) => s + r.order_qty, 0)}</td>
+                    <td style={tdStyle}></td>
+                    <td style={{ ...tdStyle, textAlign: "right", fontWeight: 800 }}>₹ {reorderRows.reduce((s, r) => s + r.est_value, 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+                    <td style={tdStyle}></td>
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* FILTER BAR */}
       <div

@@ -79,7 +79,7 @@ const downloadCsv = (filename: string, rows: (string | number)[][]) => {
   URL.revokeObjectURL(url);
 };
 
-type Tab = "gstr1" | "hsn" | "itc";
+type Tab = "gstr1" | "hsn" | "itc" | "gstr3b";
 
 function GstReport() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -265,10 +265,14 @@ function GstReport() {
     rangePurchases.forEach((p) => {
       const qty = Number((p as any).quantity) || 0;
       const rate = Number((p as any).rate) || 0;
-      const t =
-        p.taxable_value !== null && p.taxable_value !== undefined && Number(p.taxable_value) > 0
-          ? Number(p.taxable_value)
-          : Number((p as any).total_amount) || qty * rate;
+      // Purchase return rows me taxable_value negative hota hai — usse bhi
+      // valid maano, warna fallback total (tax included) use ho jata hai.
+      const rawTaxable = p.taxable_value;
+      const hasTaxable =
+        rawTaxable !== null && rawTaxable !== undefined && Number(rawTaxable) !== 0;
+      const t = hasTaxable
+        ? Number(rawTaxable)
+        : Number((p as any).total_amount) || qty * rate;
       taxable += t || 0;
       cgst += Number(p.cgst_amount) || 0;
       sgst += Number(p.sgst_amount) || 0;
@@ -282,6 +286,40 @@ function GstReport() {
       total: round2(cgst + sgst + igst),
     };
   }, [rangePurchases]);
+
+  // GSTR-3B summary — outward liability minus purchase ITC.
+  const gstr3b = useMemo(() => {
+    const outward = summary.rateRows.reduce(
+      (acc, r) => ({
+        taxable: acc.taxable + r.taxable,
+        cgst: acc.cgst + r.cgst,
+        sgst: acc.sgst + r.sgst,
+        igst: acc.igst + r.igst,
+      }),
+      { taxable: 0, cgst: 0, sgst: 0, igst: 0 },
+    );
+    const creditNoteValue = rangeInvoices
+      .filter((inv) => inv.invoice_type === "Credit Note")
+      .reduce((s, inv) => s + Math.abs(Number(inv.total_amount) || 0), 0);
+    const netCgst = round2(outward.cgst - itc.cgst);
+    const netSgst = round2(outward.sgst - itc.sgst);
+    const netIgst = round2(outward.igst - itc.igst);
+    return {
+      outward: {
+        taxable: round2(outward.taxable),
+        cgst: round2(outward.cgst),
+        sgst: round2(outward.sgst),
+        igst: round2(outward.igst),
+        total: round2(outward.cgst + outward.sgst + outward.igst),
+      },
+      itc,
+      netCgst,
+      netSgst,
+      netIgst,
+      netPayable: round2(netCgst + netSgst + netIgst),
+      creditNoteValue: round2(creditNoteValue),
+    };
+  }, [summary, itc, rangeInvoices]);
 
   const exportCsv = () => {
     const stamp = `${fromDate}_to_${toDate}`;
@@ -317,7 +355,7 @@ function GstReport() {
         ]),
       ];
       downloadCsv(`HSN_Summary_${stamp}.csv`, rows);
-    } else {
+    } else if (tab === "itc") {
       const rows: (string | number)[][] = [
         ["Purchase ITC Summary"],
         ["Period", `${fromDate} to ${toDate}`],
@@ -329,6 +367,25 @@ function GstReport() {
         ["Total ITC", itc.total],
       ];
       downloadCsv(`Purchase_ITC_${stamp}.csv`, rows);
+    } else {
+      const rows: (string | number)[][] = [
+        ["GSTR-3B Summary"],
+        ["Company", company.name],
+        ["GSTIN", company.gstin],
+        ["Period", `${fromDate} to ${toDate}`],
+        [],
+        ["3.1 Outward Supplies", "Taxable Value", "CGST", "SGST", "IGST", "Total Tax"],
+        ["Sales / Credit Notes (net)", gstr3b.outward.taxable, gstr3b.outward.cgst, gstr3b.outward.sgst, gstr3b.outward.igst, gstr3b.outward.total],
+        [],
+        ["4. Eligible ITC", "Taxable Value", "CGST", "SGST", "IGST", "Total ITC"],
+        ["Purchases / Debit Notes (net)", gstr3b.itc.taxable, gstr3b.itc.cgst, gstr3b.itc.sgst, gstr3b.itc.igst, gstr3b.itc.total],
+        [],
+        ["5. Net Tax Payable", "CGST", "SGST", "IGST", "Total"],
+        ["Net payable after ITC", gstr3b.netCgst, gstr3b.netSgst, gstr3b.netIgst, gstr3b.netPayable],
+        [],
+        ["Credit Notes issued (value)", gstr3b.creditNoteValue],
+      ];
+      downloadCsv(`GSTR3B_${stamp}.csv`, rows);
     }
   };
 
@@ -369,8 +426,8 @@ function GstReport() {
     <div style={{ width: "100%" }}>
       <div className="page-title" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
         <div>
-          <h1>GST Report (GSTR-1)</h1>
-          <p>B2B/B2C sales summary, HSN-wise breakup aur purchase ITC.</p>
+          <h1>GST Report (GSTR-1 / 3B)</h1>
+          <p>B2B/B2C sales summary, HSN-wise breakup, purchase ITC aur GSTR-3B net payable.</p>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} style={{ padding: "8px 12px", border: "1px solid #cbd5e1", borderRadius: 8 }} />
@@ -394,6 +451,7 @@ function GstReport() {
         {tabButton("gstr1", "GSTR-1 Summary")}
         {tabButton("hsn", "HSN / SAC Summary")}
         {tabButton("itc", "Purchase ITC")}
+        {tabButton("gstr3b", "GSTR-3B")}
       </div>
 
       {loading ? (
@@ -535,7 +593,7 @@ function GstReport() {
             </table>
           </div>
         </div>
-      ) : (
+      ) : tab === "itc" ? (
         <div style={card}>
           <h3 style={{ margin: "0 0 12px", fontSize: 15, color: "#0f172a" }}>Purchase Input Tax Credit (ITC)</h3>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14 }}>
@@ -591,6 +649,81 @@ function GstReport() {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      ) : (
+        <div style={card}>
+          <h3 style={{ margin: "0 0 12px", fontSize: 15, color: "#0f172a" }}>GSTR-3B — Monthly Summary</h3>
+          <p style={{ margin: "0 0 14px", fontSize: 13, color: "#64748b" }}>
+            Outward tax liability minus purchase ITC. Credit notes aur purchase returns negative
+            values ke roop me automatically adjust hote hain.
+          </p>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 14, marginBottom: 16 }}>
+            <div style={{ background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: 12, padding: 16 }}>
+              <span style={{ fontSize: 12, color: "#475569", fontWeight: 700 }}>3.1 Outward Tax Liability</span>
+              <strong style={{ display: "block", fontSize: 22, color: "#1d4ed8", marginTop: 4 }}>{inr(gstr3b.outward.total)}</strong>
+              <small style={{ color: "#64748b" }}>Taxable {inr(gstr3b.outward.taxable)}</small>
+            </div>
+            <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 12, padding: 16 }}>
+              <span style={{ fontSize: 12, color: "#475569", fontWeight: 700 }}>4. Eligible ITC</span>
+              <strong style={{ display: "block", fontSize: 22, color: "#15803d", marginTop: 4 }}>{inr(gstr3b.itc.total)}</strong>
+              <small style={{ color: "#64748b" }}>Taxable {inr(gstr3b.itc.taxable)}</small>
+            </div>
+            <div style={{ background: gstr3b.netPayable >= 0 ? "#fff7ed" : "#fef2f2", border: "1px solid #fed7aa", borderRadius: 12, padding: 16 }}>
+              <span style={{ fontSize: 12, color: "#475569", fontWeight: 700 }}>5. Net Tax Payable</span>
+              <strong style={{ display: "block", fontSize: 22, color: gstr3b.netPayable >= 0 ? "#b45309" : "#15803d", marginTop: 4 }}>
+                {inr(gstr3b.netPayable)}
+              </strong>
+              <small style={{ color: "#64748b" }}>
+                {gstr3b.netPayable >= 0 ? "Pay to government" : "ITC carried forward"}
+              </small>
+            </div>
+          </div>
+
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr>
+                  <th style={th}>Section</th>
+                  <th style={thR}>Taxable Value</th>
+                  <th style={thR}>CGST</th>
+                  <th style={thR}>SGST</th>
+                  <th style={thR}>IGST</th>
+                  <th style={thR}>Total Tax</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td style={td}><strong>3.1 Outward supplies (sales − credit notes)</strong></td>
+                  <td style={tdR}>{inr(gstr3b.outward.taxable)}</td>
+                  <td style={tdR}>{inr(gstr3b.outward.cgst)}</td>
+                  <td style={tdR}>{inr(gstr3b.outward.sgst)}</td>
+                  <td style={tdR}>{inr(gstr3b.outward.igst)}</td>
+                  <td style={tdR}><strong>{inr(gstr3b.outward.total)}</strong></td>
+                </tr>
+                <tr>
+                  <td style={td}><strong>4. ITC (purchases − debit notes)</strong></td>
+                  <td style={tdR}>{inr(gstr3b.itc.taxable)}</td>
+                  <td style={tdR}>{inr(gstr3b.itc.cgst)}</td>
+                  <td style={tdR}>{inr(gstr3b.itc.sgst)}</td>
+                  <td style={tdR}>{inr(gstr3b.itc.igst)}</td>
+                  <td style={tdR}><strong>{inr(gstr3b.itc.total)}</strong></td>
+                </tr>
+                <tr style={{ background: "#f8fafc" }}>
+                  <td style={td}><strong>5. Net payable (3.1 − 4)</strong></td>
+                  <td style={tdR}>—</td>
+                  <td style={tdR}><strong>{inr(gstr3b.netCgst)}</strong></td>
+                  <td style={tdR}><strong>{inr(gstr3b.netSgst)}</strong></td>
+                  <td style={tdR}><strong>{inr(gstr3b.netIgst)}</strong></td>
+                  <td style={tdR}><strong>{inr(gstr3b.netPayable)}</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div style={{ marginTop: 14, fontSize: 13, color: "#475569" }}>
+            Credit Notes issued this period: <strong>{inr(gstr3b.creditNoteValue)}</strong>
           </div>
         </div>
       )}

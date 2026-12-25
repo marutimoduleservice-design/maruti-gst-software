@@ -25,6 +25,8 @@ export type StockValuationPurchase = {
   item_code?: string | null;
   quantity?: number | null;
   rate?: number | null;
+  entry_type?: string | null;
+  original_inward_no?: string | null;
 };
 
 export type StockValuationLine = {
@@ -110,12 +112,20 @@ export function computeStockValuation(data: {
   const outwardByItemId: Record<number, number> = {};
   const inwardKey = (inwardNo: string, itemId: number) => `${String(inwardNo).trim().toLowerCase()}|${itemId}`;
 
-  // Purchases = INWARD
+  // Purchases = INWARD. Purchase return rows negative qty ke saath aate hain aur
+  // original inward batch se net hote hain (warna stock value zyada dikhti hai).
   purchases.forEach((purchase) => {
     const qty = num(purchase.quantity);
     const rate = num(purchase.rate);
     const matched = findItem(purchase.item_name, purchase.item_code);
-    const inwardNo = String(purchase.inward_no || purchase.purchase_no || "").trim();
+    const isReturn = (purchase.entry_type || "Purchase") === "Purchase Return";
+    const inwardNo = String(
+      (isReturn
+        ? purchase.original_inward_no || purchase.inward_no
+        : purchase.inward_no) ||
+        purchase.purchase_no ||
+        "",
+    ).trim();
     if (!matched || !inwardNo) return;
     const key = inwardKey(inwardNo, matched.id);
     const prev = inwardMap[key] || { qty: 0, rate: 0, value: 0 };
@@ -201,7 +211,13 @@ export function computeStockValuation(data: {
         const before = entry.qty;
         const sold = Math.min(qty, before);
         entry.qty = Math.max(0, before - sold);
-        entry.value = before > 0 ? entry.value * (entry.qty / before) : 0;
+        // Sale batch ki value proportionally kam karta hai; credit note / return
+        // (negative qty) wapas value add karta hai ( depleted batch me rate se ).
+        if (before > 0) {
+          entry.value = entry.value * (entry.qty / before);
+        } else if (entry.qty > 0) {
+          entry.value = entry.qty * (entry.rate || 0);
+        }
       }
     }
   });
