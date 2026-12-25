@@ -160,7 +160,7 @@ function MyCompanyDetails() {
         upi_id: payload.upi_id || "",
         signatory: payload.signature_name || "",
         invoice_prefix: payload.invoice_prefix || null,
-        name: payload.business_name || "Kasi Mart & Enterprises",
+        name: payload.business_name || "Kasi Mart & Enterprise",
       };
 
       const { data: companyRow } = await supabase

@@ -38,7 +38,7 @@ export type InvoicePrintCompany = {
 export type WhatsAppShare = { mobile: unknown; message: string };
 
 export const makeDefaultCompany = (): InvoicePrintCompany => ({
-  name: "KASI MART & ENTERPRISES",
+  name: "KASI MART & ENTERPRISE",
   tagline: "GST Billing & Business Management",
   address: "Surat, Gujarat, India",
   phone: "",

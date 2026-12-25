@@ -622,7 +622,7 @@ function App() {
           <div className="page-title">
             <div>
               <h1>Dashboard</h1>
-              <p>Kasi Mart & Enterprises - Business Overview</p>
+              <p>Kasi Mart & Enterprise - Business Overview</p>
             </div>
             <div style={{ display: "flex", gap: 10 }}>
               <button className="primary-button" onClick={fetchDashboardStats}>Refresh</button>
@@ -1000,7 +1000,7 @@ function App() {
           <div className="brand-logo">K</div>
           <div>
             <h2>KASI</h2>
-            <span>MART & ENTERPRISES</span>
+            <span>MART & ENTERPRISE</span>
           </div>
         </div>
 
@@ -1224,7 +1224,7 @@ function App() {
             {sidebarCollapsed ? "☰" : "✕"}
           </button>
           <div className="breadcrumb">
-            <span>Kasi Mart & Enterprises</span>
+            <span>Kasi Mart & Enterprise</span>
             <span>/</span>
             {isMasterActive && <span>Master Records / </span>}
             {isReportActive && <span>Reports / </span>}
@@ -1392,7 +1392,7 @@ function CompanyPicker({
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Kasi Mart & Enterprises - GST"
+              placeholder="e.g. Kasi Mart & Enterprise - GST"
               style={fieldInput}
             />
 

@@ -114,12 +114,12 @@ function Login() {
               fontWeight: 900,
               boxShadow: "0 10px 22px rgba(194, 65, 12, 0.24)",
             }}
-            aria-label="Kasi Mart & Enterprises logo"
+            aria-label="Kasi Mart & Enterprise logo"
           >
             K
           </div>
           <h1 style={{ margin: 0, color: "#0f172a", fontSize: 25 }}>
-            Kasi Mart & Enterprises
+            Kasi Mart & Enterprise
           </h1>
           <p style={{ margin: "7px 0 0", color: "#64748b", fontSize: 13 }}>
             GST Billing & Business Management Software

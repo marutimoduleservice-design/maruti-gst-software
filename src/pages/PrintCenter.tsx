@@ -37,7 +37,7 @@ const TABS: { key: TabKey; label: string; icon: string; desc: string }[] = [
 ];
 
 const COMPANY = {
-  name: "KASI MART & ENTERPRISES",
+  name: "KASI MART & ENTERPRISE",
   tagline: "GST Billing & Business Management",
   address: "Surat, Gujarat, India",
   phone: "",

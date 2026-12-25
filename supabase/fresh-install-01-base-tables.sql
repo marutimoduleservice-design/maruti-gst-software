@@ -30,7 +30,7 @@ create table if not exists public.companies (
 -- Default company: app pehli login par isi company ko use karega (company_id = 1).
 -- banks ke default accounts bhi isi company par banenge (bank-accounts-migration).
 insert into public.companies (id, name, tax_mode, active)
-values (1, 'Kasi Mart & Enterprises', 'Regular GST', true)
+values (1, 'Kasi Mart & Enterprise', 'Regular GST', true)
 on conflict (id) do nothing;
 select setval(
   pg_get_serial_sequence('public.companies', 'id'),
