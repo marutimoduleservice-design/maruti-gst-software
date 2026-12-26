@@ -253,6 +253,7 @@ function JobCards({ technicianScopeId }: { technicianScopeId?: number | null } =
         gstin: companyRow.gstin || "",
         pan: companyRow.pan || "",
         state_code: companyRow.state_code || prev.state_code,
+        state_name: companyRow.state || prev.state_name,
         udyam_number: companyRow.udyam_number || prev.udyam_number,
         bank_name: companyRow.bank_name || "",
         bank_account_holder: companyRow.bank_account_holder || "",

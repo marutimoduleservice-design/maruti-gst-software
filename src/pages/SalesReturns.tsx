@@ -119,6 +119,7 @@ function SalesReturns() {
           gstin: settings.gstin || "",
           pan: settings.pan || "",
           state_code: settings.state_code || prev.state_code,
+          state_name: settings.state || prev.state_name,
           udyam_number: settings.udyam_number || prev.udyam_number,
           bank_name: settings.bank_name || "",
           bank_account_holder: settings.bank_account_holder || "",

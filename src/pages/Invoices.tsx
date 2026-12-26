@@ -253,6 +253,7 @@ const [invoicedQtyByJob, setInvoicedQtyByJob] = useState<Record<string, number>>
         gstin: compRow.gstin || "",
         pan: compRow.pan || "",
         state_code: compRow.state_code || prev.state_code,
+        state_name: compRow.state || prev.state_name,
         udyam_number: compRow.udyam_number || prev.udyam_number,
         bank_name: compRow.bank_name || "",
         bank_account_holder: compRow.bank_account_holder || "",

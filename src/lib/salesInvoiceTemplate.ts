@@ -23,6 +23,7 @@ export type InvoicePrintCompany = {
   gstin: string;
   pan: string;
   state_code: string;
+  state_name?: string;
   udyam_number: string;
   bank_name: string;
   bank_account_holder: string;
@@ -46,6 +47,7 @@ export const makeDefaultCompany = (): InvoicePrintCompany => ({
   gstin: "",
   pan: "",
   state_code: "24",
+  state_name: "Gujarat",
   udyam_number: "UDYAM-GJ-22-0603419",
   bank_name: "",
   bank_account_holder: "",
@@ -272,6 +274,55 @@ export const PRINT_CSS = `
   .module-summary .ms-lbl { font-size: 11px; font-weight: 800; color: #334155; text-transform: uppercase; letter-spacing: 0.6px; }
   .module-summary b { font-size: 15px; color: #0f172a; }
   .module-summary .ms-note { font-size: 10px; color: #94a3b8; }
+
+  /* ===== Official GST Tax Invoice (CGST Rules, Rule 46 / Form INV-01) ===== */
+  .paper.gst-paper { padding: 8mm 9mm; }
+  .gst-head { display: flex; border: 1.5px solid #0f172a; border-bottom: none; }
+  .gst-head-left { flex: 1; padding: 9px 12px; }
+  .gst-head-right { width: 165px; border-left: 1.5px solid #0f172a; background: #f8fafc; padding: 8px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .gst-supplier-name { margin: 0; font-size: 19px; font-weight: 900; letter-spacing: 0.8px; color: #0f172a; text-transform: uppercase; line-height: 1.2; }
+  .gst-supplier-addr { margin: 4px 0 0; font-size: 10px; color: #334155; line-height: 1.45; }
+  .gst-supplier-meta { display: flex; flex-wrap: wrap; gap: 3px 14px; margin-top: 6px; font-size: 9.5px; color: #334155; }
+  .gst-supplier-meta b { color: #0f172a; letter-spacing: 0.3px; }
+  .gst-doc-type { font-size: 14px; font-weight: 900; letter-spacing: 1.3px; color: #0f172a; text-transform: uppercase; }
+  .gst-doc-sub { font-size: 9px; color: #475569; letter-spacing: 0.5px; margin-top: 3px; }
+  .gst-gstin-chip { margin-top: 8px; border: 1px solid #0f172a; background: #fff; border-radius: 2px; padding: 4px 8px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.4px; color: #0f172a; }
+  .gst-band { background: #0f172a; color: #fff; padding: 5px 12px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.4px; display: flex; justify-content: space-between; gap: 12px; }
+  .gst-meta { display: flex; border: 1.5px solid #0f172a; border-top: none; }
+  .gst-party { flex: 1.25; padding: 8px 12px; border-right: 1px solid #cbd5e1; }
+  .gst-invinfo { flex: 1; padding: 7px 12px; }
+  .gst-lbl { font-size: 8.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #64748b; }
+  .gst-party-name { font-size: 12.5px; font-weight: 800; color: #0f172a; margin: 2px 0 3px; }
+  .gst-line { font-size: 10px; color: #334155; line-height: 1.45; margin: 1px 0; }
+  .gst-kv { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; padding: 2px 0; border-bottom: 1px dotted #e2e8f0; }
+  .gst-kv:last-child { border-bottom: none; }
+  .gst-kv span { color: #64748b; }
+  .gst-kv b { color: #0f172a; text-align: right; }
+  .gst-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 10px; }
+  .gst-table th { background: #e2e8f0; color: #0f172a; border: 1px solid #94a3b8; padding: 6px 5px; font-size: 8.8px; text-transform: uppercase; letter-spacing: 0.4px; font-weight: 800; text-align: left; }
+  .gst-table td { border: 1px solid #cbd5e1; padding: 6px 5px; line-height: 1.35; vertical-align: top; color: #1e293b; }
+  .gst-table th.r, .gst-table td.r { text-align: right; white-space: nowrap; }
+  .gst-table th.c, .gst-table td.c { text-align: center; }
+  .gst-table tfoot td { background: #f1f5f9; font-weight: 800; color: #0f172a; }
+  .gst-two { display: flex; gap: 10px; margin-top: 10px; align-items: stretch; }
+  .gst-panel { border: 1px solid #94a3b8; }
+  .gst-panel-head { background: #e2e8f0; border-bottom: 1px solid #94a3b8; padding: 4px 8px; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px; color: #0f172a; }
+  .gst-panel-body { padding: 6px 8px; }
+  .gst-totline { display: flex; justify-content: space-between; font-size: 10.5px; padding: 3px 0; }
+  .gst-totline.grand { border-top: 1.5px solid #0f172a; margin-top: 3px; padding-top: 5px; font-size: 12px; font-weight: 900; color: #0f172a; }
+  .gst-words { margin-top: 8px; padding: 6px 10px; border: 1px solid #cbd5e1; background: #f8fafc; font-size: 10px; color: #1e293b; }
+  .gst-declare { margin-top: 9px; padding: 6px 10px; border: 1px solid #cbd5e1; font-size: 9.5px; color: #475569; line-height: 1.5; }
+  .gst-signrow { display: flex; justify-content: space-between; gap: 24px; margin-top: 18px; align-items: flex-end; }
+  .gst-signbox { text-align: center; font-size: 9.5px; color: #475569; }
+  .gst-signbox .gst-sig-img { max-width: 125px; height: auto; display: block; margin: 0 auto 4px; }
+  .gst-signbox .gst-line { border-top: 1px solid #475569; width: 165px; padding-top: 4px; font-weight: 800; color: #0f172a; }
+  @media print {
+    .paper.gst-paper { width: 200mm; min-height: 287mm; padding: 0; }
+    .paper.gst-paper .gst-supplier-name { font-size: 17px; }
+    .paper.gst-paper .gst-table th { padding: 4px 4px; font-size: 8px; }
+    .paper.gst-paper .gst-table td { padding: 4px 4px; font-size: 9px; }
+    .paper.gst-paper .gst-signrow { margin-top: 12px; }
+  }
 `;
 
 export const buildDocHtml = (
@@ -279,20 +330,23 @@ export const buildDocHtml = (
   body: string,
   COMPANY: InvoicePrintCompany,
   previewBar = ""
-): string => `<!doctype html><html><head><meta charset="utf-8"/><title>${esc(title)}</title>
+): string => {
+  const isGstTaxInvoice = body.includes('class="gst-head"');
+  return `<!doctype html><html><head><meta charset="utf-8"/><title>${esc(title)}</title>
 <style>${PRINT_CSS}</style></head><body>
 ${previewBar}
-<div class="paper">
-  <div class="company-top">
+<div class="paper${isGstTaxInvoice ? " gst-paper" : ""}">
+  ${isGstTaxInvoice ? "" : `<div class="company-top">
     <h1>${esc(COMPANY.name)}</h1>
     <p>${esc(COMPANY.tagline)}</p>
     <p style="margin-top:4px;font-size:11px;color:#64748b">${esc(COMPANY.address)}</p>
     <p style="margin-top:4px;font-size:11px;color:#64748b">${[COMPANY.phone ? "Ph: " + esc(COMPANY.phone) : "", COMPANY.email ? "Email: " + esc(COMPANY.email) : "", COMPANY.website ? "Web: " + esc(COMPANY.website) : "", COMPANY.gstin ? "GSTIN: " + esc(COMPANY.gstin) : "", COMPANY.pan ? "PAN: " + esc(COMPANY.pan) : ""].filter(Boolean).join(" &nbsp;|&nbsp; ")}</p>
-  </div>
+  </div>`}
   ${body}
-  <div class="footer">This is a computer generated document &nbsp;•&nbsp; Generated on ${esc(new Date().toLocaleString("en-IN"))} &nbsp;•&nbsp; Thank you for your business</div>
+  <div class="footer">${isGstTaxInvoice ? "This is a computer generated GST Tax Invoice" : "This is a computer generated document"} &nbsp;•&nbsp; Generated on ${esc(new Date().toLocaleString("en-IN"))} &nbsp;•&nbsp; Thank you for your business</div>
 </div>
 </body></html>`;
+};
 
 export const openPrintWindow = (
   title: string,
@@ -640,5 +694,303 @@ export const buildSalesInvoiceBody = async (params: {
   <div class="signatures">
     <div class="signature"><div class="line">Receiver's Signature</div></div>
     <div class="signature"><img class="sig-img" src="${SIGNATURE_DATA_URL}" alt="s"/><div class="line">${esc(COMPANY.signature_name)}</div></div>
+  </div>`;
+
+  if (gstMode) {
+    return buildGstTaxInvoiceBody({
+      inv,
+      customer,
+      items,
+      COMPANY,
+      total,
+      gstTaxable,
+      gstCgst,
+      gstSgst,
+      gstIgst,
+      shippingCharges,
+      isCreditNote,
+      customerGstin,
+      placeOfSupply,
+      supplyType,
+      payTerm,
+      dueDate,
+      invStatus,
+      qrDataUrl,
+      terms,
+    });
+  }
+};
+
+type GstInvoiceBodyParams = {
+  inv: any;
+  customer: any;
+  items: any[];
+  COMPANY: InvoicePrintCompany;
+  total: number;
+  gstTaxable: number;
+  gstCgst: number;
+  gstSgst: number;
+  gstIgst: number;
+  shippingCharges: number;
+  isCreditNote: boolean;
+  customerGstin: string;
+  placeOfSupply: string;
+  supplyType: string;
+  payTerm: string;
+  dueDate: string;
+  invStatus: string;
+  qrDataUrl: string;
+  terms: string;
+};
+
+/**
+ * Official GST Tax Invoice layout (CGST Rules, Rule 46 / Form INV-01).
+ * Supplier + Recipient + Invoice particulars + HSN-wise line items +
+ * tax-rate-wise CGST/SGST/IGST summary + amount in words + declaration +
+ * authorised signatory — koi bhi mandatory particular chhutne nahi deta.
+ * Print, PNG aur PDF sab isi body se bante hain.
+ */
+const buildGstTaxInvoiceBody = (p: GstInvoiceBodyParams): string => {
+  const {
+    inv, customer, items, COMPANY, total, gstTaxable, gstCgst, gstSgst, gstIgst,
+    shippingCharges, isCreditNote, customerGstin, placeOfSupply,
+    supplyType, payTerm, dueDate, invStatus, qrDataUrl, terms,
+  } = p;
+  const gstTax = gstCgst + gstSgst + gstIgst;
+  const posCode = String(inv.place_of_supply_code || "").trim();
+  const supplierCode = String(COMPANY.state_code || "").trim();
+  const isInterState =
+    Math.abs(gstIgst) > 0.005 ||
+    (Boolean(posCode) && Boolean(supplierCode) && posCode !== supplierCode);
+
+  // Round off ko invoice header ke grand total se exact match karata hai,
+  // taaki taxable + tax + shipping + round off = grand total hamesha tie ho.
+  const roundOff = Number((total - (gstTaxable + gstTax + shippingCharges)).toFixed(2));
+
+  const lineNum = (it: any) => {
+    const explicit = Number(it.gst_percent);
+    if (Number.isFinite(explicit) && explicit > 0) return Math.round(explicit * 100) / 100;
+    const base = Number(it.taxable_value) || Number(it.total) || 0;
+    const tax =
+      (Number(it.cgst_amount) || 0) + (Number(it.sgst_amount) || 0) + (Number(it.igst_amount) || 0);
+    return base > 0 ? Math.round((tax / base) * 10000) / 100 : 0;
+  };
+  const lineTaxable = (it: any) =>
+    Number(it.taxable_value) !== undefined && Number(it.taxable_value) !== 0
+      ? Number(it.taxable_value)
+      : Number(it.total) || 0;
+
+  // Tax-rate wise breakup (Rule 46 ke hisaab se har rate ka alag hisaab).
+  const rateMap = new Map<number, { taxable: number; cgst: number; sgst: number; igst: number }>();
+  const lineRows = (items.length ? items : [{ item_name: "Module Service & Spare Parts", quantity: 1, rate: total, total: gstTaxable, hsn_code: "", gst_percent: 0 }])
+    .map((it: any, i: number) => {
+      const ratePct = lineNum(it);
+      const taxable = lineTaxable(it);
+      const cgst = Number(it.cgst_amount) || 0;
+      const sgst = Number(it.sgst_amount) || 0;
+      const igst = Number(it.igst_amount) || 0;
+      const bucket = rateMap.get(ratePct) || { taxable: 0, cgst: 0, sgst: 0, igst: 0 };
+      bucket.taxable += taxable;
+      bucket.cgst += cgst;
+      bucket.sgst += sgst;
+      bucket.igst += igst;
+      rateMap.set(ratePct, bucket);
+      const qty = Number(it.quantity) || 0;
+      const unitRate = qty > 0 ? taxable / qty : Number(it.rate) || 0;
+      const lineTotal = taxable + cgst + sgst + igst;
+      return `<tr>
+        <td class="c">${i + 1}</td>
+        <td>${esc(it.item_name || "-")}${it.source ? `<div style="font-size:8.5px;color:#64748b">${esc(it.source)}</div>` : ""}</td>
+        <td class="c">${esc(it.hsn_code || "—")}</td>
+        <td class="c">${qty}</td>
+        <td class="c">${esc(it.unit || "NOS")}</td>
+        <td class="r">${money(unitRate)}</td>
+        <td class="r">${money(taxable)}</td>
+        <td class="c">${ratePct ? ratePct + "%" : "—"}</td>
+        ${isInterState
+          ? `<td class="r">${money(igst)}</td>`
+          : `<td class="r">${money(cgst)}</td><td class="r">${money(sgst)}</td>`}
+        <td class="r">${money(lineTotal)}</td>
+      </tr>`;
+    })
+    .join("");
+
+  const rateRows = Array.from(rateMap.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([rate, b], i) => `<tr>
+      <td class="c">${i + 1}</td>
+      <td class="c">${rate ? rate + "%" + (!isInterState ? ` (${rate / 2}% + ${rate / 2}%)` : "") : "Exempt / 0%"}</td>
+      <td class="r">${money(b.taxable)}</td>
+      <td class="r">${money(b.cgst)}</td>
+      <td class="r">${money(b.sgst)}</td>
+      <td class="r">${money(b.igst)}</td>
+      <td class="r">${money(b.cgst + b.sgst + b.igst)}</td>
+    </tr>`)
+    .join("");
+
+  const rupees = Math.floor(Math.abs(total));
+  const paise = Math.round((Math.abs(total) - rupees) * 100);
+  const amountWords = `${numToWords(rupees)} Rupees${paise > 0 ? ` and ${numToWords(paise)} Paise` : ""} Only`;
+
+  const supplierParts = [
+    COMPANY.gstin ? `GSTIN: <b>${esc(COMPANY.gstin)}</b>` : "",
+    COMPANY.pan ? `PAN: <b>${esc(COMPANY.pan)}</b>` : "",
+    COMPANY.state_name || supplierCode
+      ? `State: <b>${esc([COMPANY.state_name, supplierCode ? `(${supplierCode})` : ""].filter(Boolean).join(" "))}</b>`
+      : "",
+    COMPANY.udyam_number ? `Udyam No: <b>${esc(COMPANY.udyam_number)}</b>` : "",
+  ].filter(Boolean).join("");
+
+  const creditNoteLine =
+    isCreditNote
+      ? `<div class="gst-band" style="background:#7f1d1d">Credit Note against Original Invoice: <b>${esc(inv.original_invoice_no || "—")}</b>${inv.original_invoice_date ? ` dated ${esc(fmtDate(inv.original_invoice_date))}` : ""}${inv.reason || inv.credit_note_reason ? ` &nbsp;|&nbsp; Reason: ${esc(inv.reason || inv.credit_note_reason)}` : ""}</div>`
+      : "";
+
+  const bankRows = [
+    `<div class="gst-totline"><span>Bank / A/c Name</span><b>${esc(COMPANY.bank_account_holder || COMPANY.name || "—")}</b></div>`,
+    `<div class="gst-totline"><span>Bank Name</span><b>${esc(COMPANY.bank_name || "—")}</b></div>`,
+    `<div class="gst-totline"><span>A/c No.</span><b>${esc(COMPANY.bank_account_number || "—")}</b></div>`,
+    `<div class="gst-totline"><span>IFSC Code</span><b>${esc(COMPANY.bank_ifsc || "—")}</b></div>`,
+    COMPANY.upi_id ? `<div class="gst-totline"><span>UPI ID</span><b>${esc(COMPANY.upi_id)}</b></div>` : "",
+  ].join("");
+
+  const docType = isCreditNote ? "CREDIT NOTE" : "TAX INVOICE";
+  const supplyLabel = supplyType
+    ? esc(supplyType)
+    : customerGstin
+      ? "B2B - Registered"
+      : "B2C - Unregistered";
+
+  return `
+  <div class="gst-head">
+    <div class="gst-head-left">
+      <div class="gst-supplier-name">${esc(COMPANY.name)}</div>
+      ${COMPANY.tagline ? `<div style="font-size:9px;letter-spacing:1px;color:#64748b;text-transform:uppercase;margin-top:2px">${esc(COMPANY.tagline)}</div>` : ""}
+      <div class="gst-supplier-addr">${esc(COMPANY.address)}${supplierParts ? `<br/>${supplierParts}` : ""}</div>
+      <div class="gst-supplier-meta">
+        ${COMPANY.phone ? `<span>Ph: <b>${esc(COMPANY.phone)}</b></span>` : ""}
+        ${COMPANY.email ? `<span>Email: <b>${esc(COMPANY.email)}</b></span>` : ""}
+        ${COMPANY.website ? `<span>Web: <b>${esc(COMPANY.website)}</b></span>` : ""}
+      </div>
+    </div>
+    <div class="gst-head-right">
+      <div class="gst-doc-type">${docType}</div>
+      <div class="gst-doc-sub">${esc(String(inv.invoice_no || ""))} &nbsp;•&nbsp; ${esc(fmtDate(inv.invoice_date))}</div>
+      ${COMPANY.gstin ? `<div class="gst-gstin-chip">GSTIN ${esc(COMPANY.gstin)}</div>` : ""}
+    </div>
+  </div>
+  <div class="gst-band">
+    <span>Original for Recipient &nbsp;|&nbsp; Duplicate for Supplier &nbsp;|&nbsp; Triplicate for Transporter</span>
+    <span>${esc(isInterState ? "INTER-STATE SUPPLY (IGST)" : "INTRA-STATE SUPPLY (CGST + SGST)")}</span>
+  </div>
+  ${creditNoteLine}
+  <div class="gst-meta">
+    <div class="gst-party">
+      <div class="gst-lbl">Bill To / Ship To (Recipient)</div>
+      <div class="gst-party-name">${esc(customer?.business_name || customer?.customer_name || "Walk-in Customer (Unregistered)")}</div>
+      <div class="gst-line">${esc(customer?.business_address || customer?.address || "—")}</div>
+      <div class="gst-line">
+        ${customerGstin ? `GSTIN: <b>${esc(customerGstin)}</b>` : "GSTIN: <b>Not Registered (B2C)</b>"}
+        ${customer?.pan ? ` &nbsp;|&nbsp; PAN: <b>${esc(customer.pan)}</b>` : ""}
+      </div>
+      <div class="gst-line">
+        ${placeOfSupply ? `Place of Supply: <b>${esc(placeOfSupply)}${posCode ? ` (${esc(posCode)})` : ""}</b>` : ""}
+        ${customer?.mobile ? ` &nbsp;|&nbsp; Mobile: <b>${esc(customer.mobile)}</b>` : ""}
+      </div>
+      ${payTerm ? `<div class="gst-line">Payment Terms: <b>${esc(payTerm)}</b></div>` : ""}
+    </div>
+    <div class="gst-invinfo">
+      <div class="gst-lbl">Invoice Particulars</div>
+      <div class="gst-kv"><span>Invoice No.</span><b>${esc(inv.invoice_no || "-")}</b></div>
+      <div class="gst-kv"><span>Invoice Date</span><b>${esc(fmtDate(inv.invoice_date))}</b></div>
+      <div class="gst-kv"><span>Due Date</span><b>${esc(fmtDate(dueDate))}</b></div>
+      <div class="gst-kv"><span>Supply Type</span><b>${supplyLabel}</b></div>
+      <div class="gst-kv"><span>Reverse Charge</span><b>${esc(inv.reverse_charge || "No")}</b></div>
+      ${inv.eway_bill_no ? `<div class="gst-kv"><span>E-Way Bill No.</span><b>${esc(inv.eway_bill_no)}</b></div>` : ""}
+      <div class="gst-kv"><span>Payment Status</span><b style="color:${invStatus === "Paid" ? "#15803d" : "#b91c1c"}">${esc(invStatus)}</b></div>
+      ${inv.sales_channel && inv.sales_channel !== "Direct" ? `<div class="gst-kv"><span>Sales Channel</span><b>${esc(inv.sales_channel)}</b></div>` : ""}
+      ${inv.channel_order_id ? `<div class="gst-kv"><span>Channel Order ID</span><b>${esc(inv.channel_order_id)}</b></div>` : ""}
+      ${inv.courier_name ? `<div class="gst-kv"><span>Courier / AWB</span><b>${esc([inv.courier_name, inv.awb_number, inv.tracking_no].filter(Boolean).join(" / "))}</b></div>` : ""}
+    </div>
+  </div>
+
+  <table class="gst-table">
+    <thead><tr>
+      <th class="c" style="width:28px">#</th>
+      <th style="width:24%">Description of Goods / Services</th>
+      <th class="c" style="width:58px">HSN / SAC</th>
+      <th class="c" style="width:42px">Qty</th>
+      <th class="c" style="width:42px">Unit</th>
+      <th class="r" style="width:78px">Rate (₹)</th>
+      <th class="r" style="width:82px">Taxable (₹)</th>
+      <th class="c" style="width:52px">GST %</th>
+      ${isInterState
+        ? `<th class="r" style="width:78px">IGST (₹)</th>`
+        : `<th class="r" style="width:72px">CGST (₹)</th><th class="r" style="width:72px">SGST (₹)</th>`}
+      <th class="r" style="width:88px">Total (₹)</th>
+    </tr></thead>
+    <tbody>${lineRows}</tbody>
+    <tfoot><tr>
+      <td colspan="6" style="text-align:right">Total (Taxable Value &amp; Tax)</td>
+      <td class="r">${money(gstTaxable)}</td>
+      <td></td>
+      ${isInterState
+        ? `<td class="r">${money(gstIgst)}</td>`
+        : `<td class="r">${money(gstCgst)}</td><td class="r">${money(gstSgst)}</td>`}
+      <td class="r">${money(gstTaxable + gstTax)}</td>
+    </tr></tfoot>
+  </table>
+
+  <div class="gst-two">
+    <div class="gst-panel" style="flex:1.35">
+      <div class="gst-panel-head">Tax Summary — Rate-wise Breakup</div>
+      <table class="gst-table" style="margin:0;border:none">
+        <thead><tr>
+          <th class="c" style="width:28px">#</th>
+          <th class="c">Tax Rate</th>
+          <th class="r">Taxable Value</th>
+          <th class="r">CGST</th>
+          <th class="r">SGST</th>
+          <th class="r">IGST</th>
+          <th class="r">Total Tax</th>
+        </tr></thead>
+        <tbody>${rateRows}</tbody>
+        <tfoot><tr>
+          <td colspan="2" style="text-align:right">Total</td>
+          <td class="r">${money(gstTaxable)}</td>
+          <td class="r">${money(gstCgst)}</td>
+          <td class="r">${money(gstSgst)}</td>
+          <td class="r">${money(gstIgst)}</td>
+          <td class="r">${money(gstTax)}</td>
+        </tr></tfoot>
+      </table>
+    </div>
+    <div class="gst-panel" style="flex:1">
+      <div class="gst-panel-head">Invoice Totals &amp; Payment Details</div>
+      <div class="gst-panel-body">
+        <div class="gst-totline"><span>Taxable Value</span><b>${money(gstTaxable)}</b></div>
+        <div class="gst-totline"><span>Total Tax (CGST + SGST + IGST)</span><b>${money(gstTax)}</b></div>
+        ${shippingCharges !== 0 ? `<div class="gst-totline"><span>Shipping / Courier Charges</span><b>${money(shippingCharges)}</b></div>` : ""}
+        ${roundOff !== 0 ? `<div class="gst-totline"><span>Round Off</span><b>${money(roundOff)}</b></div>` : ""}
+        <div class="gst-totline grand"><span>${isCreditNote ? "Total Credit Note Value" : "Grand Total"}</span><span>${money(total)}</span></div>
+        <div style="border-top:1px dotted #cbd5e1;margin-top:6px;padding-top:4px">${bankRows}</div>
+      </div>
+    </div>
+  </div>
+  ${qrDataUrl ? `<div style="margin-top:8px;display:flex;align-items:center;gap:10px"><img src="${qrDataUrl}" alt="UPI QR" style="width:70px;height:70px;border:1px solid #cbd5e1"/><span style="font-size:9.5px;color:#475569">Scan to pay via UPI &nbsp;•&nbsp; <b>${esc(COMPANY.upi_id || "")}</b></span></div>` : ""}
+
+  <div class="gst-words"><b>Amount in Words:</b> ${esc(amountWords)}</div>
+  <div class="gst-declare">
+    <b>Declaration:</b> We hereby declare that the particulars given above are true and correct to the best of our knowledge and belief. E. &amp; O.E. Subject to local jurisdiction.
+    ${terms ? `<div style="margin-top:5px"><b>Terms &amp; Conditions:</b><ol style="margin:3px 0 0 16px;padding:0">${terms.replace(/^<ol[^>]*>|<\/ol>$/g, "")}</ol></div>` : ""}
+  </div>
+  <div class="gst-signrow">
+    <div class="gst-signbox"><div class="gst-line">Receiver's Signature</div><div>Name &amp; Designation</div></div>
+    <div style="text-align:right;font-size:9.5px;color:#475569"><b>For ${esc(COMPANY.name)}</b></div>
+    <div class="gst-signbox">
+      <img class="gst-sig-img" src="${SIGNATURE_DATA_URL}" alt="Authorised Signatory"/>
+      <div class="gst-line">${esc(COMPANY.signature_name || "Authorised Signatory")}</div>
+      <div>For ${esc(COMPANY.name)}</div>
+    </div>
   </div>`;
 };
